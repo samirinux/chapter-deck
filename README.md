@@ -2,6 +2,8 @@
 
 # chapter-deck marketplace
 
+[![CI](https://github.com/samirinux/chapter-deck/actions/workflows/ci.yml/badge.svg)](https://github.com/samirinux/chapter-deck/actions/workflows/ci.yml)
+
 A Claude Code plugin marketplace with one plugin, [`chapter-deck`](plugins/chapter-deck/README.md).
 It summarises a book chapter's main concepts as a slide deck for non-native English readers, with
 **Jargon buster** side boxes and an appendix of phrasal verbs and idioms.
@@ -26,10 +28,13 @@ From a local checkout, use `/plugin marketplace add ./path/to/chapter-deck` inst
 ## Develop
 
 ```bash
-python3 -m unittest discover -s tests -v      # renderer tests
-claude plugin validate plugins/chapter-deck   # manifest + skill checks
-claude plugin validate .                      # marketplace checks
+python3 -m unittest discover -s tests -v                # renderer tests
+claude plugin validate plugins/chapter-deck --strict   # manifest + skill checks
+claude plugin validate . --strict                      # marketplace checks
 ```
+
+CI (`.github/workflows/ci.yml`) runs the same commands on every push: the tests on Python 3.9 and
+3.13, and both validations with `--strict` using the latest Claude Code CLI.
 
 ## Icon
 
