@@ -33,7 +33,7 @@ claude plugin validate plugins/chapter-deck --strict   # manifest + skill checks
 claude plugin validate . --strict                      # marketplace checks
 ```
 
-CI (`.github/workflows/ci.yml`) runs the same commands on every push: the tests on Python 3.9 and
+CI (`.github/workflows/ci.yml`) runs the same commands on every push: the tests on Python 3.11 and
 3.13, and both validations with `--strict` using the latest Claude Code CLI.
 
 ## Icon

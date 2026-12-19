@@ -40,7 +40,7 @@ Supported input: PDF, EPUB, Markdown, plain text, HTML, Word (`.docx`), or paste
 
 Claude reads the whole chapter and writes the content as a JSON spec (see
 `skills/summarize-chapter/references/deck-schema.md`). The bundled `scripts/render_deck.py`
-(Python 3.9+, standard library only) checks the spec and renders the deck. Keeping layout in code
+(Python 3.11+, standard library only) checks the spec and renders the deck. Keeping layout in code
 makes every deck look the same and stops slides from overflowing. The checker warns about crowded
 slides, over-long text, and terms defined twice.
 
@@ -56,7 +56,7 @@ python3 skills/summarize-chapter/scripts/render_deck.py my-chapter.deck.json --t
 
 ## Requirements
 
-`python3` on `PATH`. No other dependencies.
+`python3` (3.11 or newer) on `PATH`. No other dependencies.
 
 ## License
 
