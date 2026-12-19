@@ -32,9 +32,20 @@ On Claude Code older than 2.1.275, run `/plugin marketplace add samirinux/chapte
 /chapter-deck:summarize-chapter path/to/book.pdf 4
 ```
 
+The chapter can also be a web page:
+
+```
+/chapter-deck:summarize-chapter https://abseil.io/resources/swe-book/html/ch01.html
+```
+
 Or just ask: *"Make slides of chapter 3 of ~/books/design.epub"*. The skill loads automatically.
 
-Supported input: PDF, EPUB, Markdown, plain text, HTML, Word (`.docx`), or pasted text.
+Supported input: PDF, EPUB, Markdown, plain text, HTML, Word (`.docx`), a web page URL, or pasted
+text.
+
+Claude reads URLs in your own Chrome browser through the
+[Claude in Chrome](https://code.claude.com/docs/en/chrome) extension, so it can also read books you
+are signed in to. For a PDF link, save the file first and give its path.
 
 ## How it works
 
@@ -56,7 +67,10 @@ python3 skills/summarize-chapter/scripts/render_deck.py my-chapter.deck.json --t
 
 ## Requirements
 
-`python3` (3.11 or newer) on `PATH`. No other dependencies.
+`python3` (3.11 or newer) on `PATH`. No other dependencies for files and pasted text.
+
+URLs also need the Claude in Chrome extension, connected to Claude Code: run `/chrome`, or start with
+`claude --chrome`.
 
 ## License
 

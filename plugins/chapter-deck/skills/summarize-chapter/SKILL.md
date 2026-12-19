@@ -1,7 +1,7 @@
 ---
 name: summarize-chapter
-description: Turn one book chapter into a slide deck of its main concepts, written for non-native English readers. Each concept slide has a "Jargon buster" side box that explains technical terms in plain English, and an appendix explains the chapter's phrasal verbs and idioms. Use when the user asks to summarise, explain, or make slides, a deck, or a presentation from a book chapter (PDF, EPUB, Markdown, text, HTML or Word file, or pasted text).
-argument-hint: "<path-to-book-or-chapter> [chapter number or title]"
+description: Turn one book chapter into a slide deck of its main concepts, written for non-native English readers. Each concept slide has a "Jargon buster" side box that explains technical terms in plain English, and an appendix explains the chapter's phrasal verbs and idioms. Use when the user asks to summarise, explain, or make slides, a deck, or a presentation from a book chapter (PDF, EPUB, Markdown, text, HTML or Word file, web page URL, or pasted text).
+argument-hint: "<path-or-URL-of-book-or-chapter> [chapter number or title]"
 ---
 
 # Summarise a book chapter as a slide deck
@@ -16,8 +16,9 @@ can't be understood word by word gathered in an appendix.
 
 ## Inputs
 
-`$ARGUMENTS` may hold a file path and a chapter number or title. If either is missing or unclear,
-ask once. Ask about the file if there is none. Ask about the chapter if the file holds more than one.
+`$ARGUMENTS` may hold a file path or URL, and a chapter number or title. If either is missing or
+unclear, ask once. Ask about the source if there is none. Ask about the chapter if the source holds
+more than one.
 
 | Source | How to read it |
 |---|---|
@@ -25,6 +26,7 @@ ask once. Ask about the file if there is none. Ask about the chapter if the file
 | EPUB | `unzip -o book.epub -d <scratch dir>`, find the chapter's XHTML via `OEBPS/*.opf` / `toc.ncx` / `nav.xhtml`, then read it. |
 | `.md`, `.txt`, `.html` | Read directly. Find the chapter heading with Grep. |
 | `.docx` | `unzip -p file.docx word/document.xml` and strip tags, or use a docx skill if one is available. |
+| URL (`http://` or `https://`) | Read the page with the Claude in Chrome extension. Follow [references/web-pages.md](references/web-pages.md): it covers long pages, whole books on one page, sign-in pages and PDFs. |
 | Pasted text | Use it as given. |
 
 If the user names a book but gives no text, say that the deck needs the chapter text. Without it,
@@ -51,7 +53,8 @@ don't summarise only the section headings.
    - `example` (optional): a case, number, story or quote the chapter itself uses. Shown as
      "From the chapter", so never invent one here.
    - `why_it_matters` (optional): one sentence of practical consequence.
-   - `source` (optional): page or section reference, e.g. `pp. 112–118` or `§4.3`.
+   - `source` (optional): page or section reference, e.g. `pp. 112–118` or `§4.3`. For a web page
+     without page numbers, use the section heading.
 4. Optional `connections`: 2–5 bullets on how the concepts relate. Use this when the chapter builds
    an argument step by step.
 5. `takeaways`: 3–5 bullets a reader should remember a week later.
@@ -117,7 +120,8 @@ Apply this to **all** slide text: summaries, points, definitions, meanings and t
 ## Step 5: Build, check and render
 
 1. Write the spec to `chapter-decks/<book-slug>-ch<NN>.deck.json` in the current directory, unless
-   the user named another place. The full field reference is in
+   the user named another place. For a URL without page numbers, set `book.pages` to the site name,
+   e.g. `Online: abseil.io`. The full field reference is in
    [references/deck-schema.md](references/deck-schema.md). A complete worked example
    ([examples/sample-deck.json](examples/sample-deck.json)) was made from
    [examples/sample-chapter.md](examples/sample-chapter.md). Read both the first time you use this
@@ -132,7 +136,8 @@ Apply this to **all** slide text: summaries, points, definitions, meanings and t
    - [ ] Big idea plus 3–7 concepts cover the whole chapter, not just its start.
    - [ ] Every technical term on a slide is either in a Jargon buster or explained in place.
    - [ ] No definition uses an unexplained technical word.
-   - [ ] Every `in_chapter` quote really appears in the chapter text (Grep the source if you can).
+   - [ ] Every `in_chapter` quote really appears in the chapter text (Grep the source if you can; for
+         a URL, run the quote check in `references/web-pages.md`).
    - [ ] Every phrasal verb and idiom in your own slide text is in the appendix.
    - [ ] No invented examples under "From the chapter".
 5. Tell the user the HTML path and how to use it: open it in a browser, use ← → (or the on-screen
