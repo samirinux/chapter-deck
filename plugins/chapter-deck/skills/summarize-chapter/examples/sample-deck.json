@@ -1,0 +1,134 @@
+{
+  "book": {
+    "title": "Systems That Hold Up",
+    "author": "Sample chapter for the chapter-deck plugin",
+    "chapter_number": "4",
+    "chapter_title": "Caching"
+  },
+  "big_idea": "A cache keeps recent answers close by so a system can answer quickly, but it only helps if you measure it, keep its data fresh, and plan for the moment it is empty.",
+  "concepts": [
+    {
+      "title": "What a cache is, and why it is fast",
+      "summary": "A cache stores recent answers so the application does not have to ask the database again.",
+      "points": [
+        "Many requests ask the database the same question again and again, and the answer has not changed.",
+        "Reading from memory takes microseconds; asking the database takes milliseconds, which is about 1,000 times slower.",
+        "Caching gives the biggest gain in read-heavy systems, where data is read far more often than it is written.",
+        "Rule from the chapter: if data is read about 10 times for every write, consider caching it."
+      ],
+      "example": "Loading a product page asks for the same product details on every visit. A cache answers from memory instead.",
+      "jargon": [
+        { "term": "cache", "definition": "A small, fast store that keeps copies of data you used recently, so you can get it again quickly.", "analogy": "a notepad on your desk instead of a trip to the library" },
+        { "term": "read-heavy", "definition": "A system where most requests read data and few requests change it." },
+        { "term": "millisecond", "definition": "One thousandth of a second. A microsecond is 1,000 times shorter: one millionth of a second." }
+      ]
+    },
+    {
+      "title": "Hits, misses and the hit ratio",
+      "summary": "Judge a cache by how often it has the answer, not by how big it is.",
+      "points": [
+        "A cache hit means the answer was already in the cache.",
+        "A cache miss means the application must ask the slower database, then save the answer for next time.",
+        "The hit ratio is the share of requests the cache answers. At 95%, only 1 request in 20 reaches the database.",
+        "A large cache full of data nobody asks for only wastes memory."
+      ],
+      "jargon": [
+        { "term": "cache hit", "definition": "The data you asked for is in the cache, so you get it fast." },
+        { "term": "cache miss", "definition": "The data is not in the cache, so it must come from the slower source." },
+        { "term": "hit ratio", "definition": "Hits divided by all requests, shown as a percentage. Higher is better." }
+      ]
+    },
+    {
+      "title": "Two ways to fill a cache",
+      "summary": "Cache-aside stores data only when someone asks for it; write-through stores it every time it is written.",
+      "points": [
+        "Cache-aside: check the cache first; on a miss, read the database and save the result in the cache.",
+        "Cache-aside is simple and stores only data that people really request.",
+        "Write-through: every write goes to the cache and the database together, so reads are always fresh.",
+        "Write-through makes writes slower and can store data that nobody reads.",
+        "No pattern is best for everything: choose the one that fits how your data is used."
+      ],
+      "jargon": [
+        { "term": "cache-aside", "definition": "The application itself fills the cache, only after a miss. Also called lazy loading." },
+        { "term": "write-through", "definition": "Each write updates the cache and the database at the same time." }
+      ]
+    },
+    {
+      "title": "Keeping data fresh",
+      "summary": "A cache can return old data, so you need a plan to remove or replace it.",
+      "points": [
+        "If the database changes but the cache does not, users see stale (old, wrong) data, for example an old price.",
+        "A time-to-live (TTL) removes each entry automatically after a fixed time, such as 60 seconds.",
+        "Invalidation deletes the cached copy at the moment the data changes. It is exact, but every piece of code that writes the data must remember to do it.",
+        "Very long TTLs are a shortcut that seems to work until users see wrong data."
+      ],
+      "example": "The chapter repeats an old joke: cache invalidation is one of the two hard things in computer science.",
+      "jargon": [
+        { "term": "stale", "definition": "Out of date: the cached copy no longer matches the real data." },
+        { "term": "TTL", "definition": "Time-to-live: how long an entry may stay in the cache before it is removed." },
+        { "term": "invalidation", "definition": "Deleting a cached copy on purpose because the real data has changed." }
+      ]
+    },
+    {
+      "title": "When the cache is full: eviction",
+      "summary": "Memory is limited, so a rule must decide which entry to remove.",
+      "points": [
+        "The rule that chooses what to remove is the eviction policy.",
+        "LRU (least recently used) removes the entry that nobody has used for the longest time.",
+        "LRU is a good default: data that was useful recently is usually useful again soon."
+      ],
+      "jargon": [
+        { "term": "eviction policy", "definition": "The rule a full cache uses to choose which entry to delete to make room." },
+        { "term": "LRU", "definition": "Least recently used: delete the entry that has waited longest since its last use." }
+      ]
+    },
+    {
+      "title": "The thundering herd",
+      "summary": "When a popular entry expires, thousands of requests can hit the database at once.",
+      "points": [
+        "All requests for the expired entry miss together and go to the database at the same moment.",
+        "The database slows down, so even more requests wait and miss: the problem feeds itself.",
+        "Fix 1: let only one request rebuild the entry while the others wait for it.",
+        "Fix 2: refresh popular entries a little before they expire.",
+        "Fix 3: add a small random amount to each TTL so entries do not all expire together."
+      ],
+      "why_it_matters": "A cache that protects the database every day can also be the reason it fails on a busy day.",
+      "jargon": [
+        { "term": "thundering herd", "definition": "Many requests rushing to the same slow resource at the same moment. Also called a cache stampede." }
+      ]
+    }
+  ],
+  "connections": {
+    "title": "How the ideas connect",
+    "points": [
+      "Speed is the reason to cache; the hit ratio tells you whether you are getting that speed.",
+      "The filling pattern and the TTL together decide how fresh the data is.",
+      "Eviction and expiry both remove entries, and every removal causes a miss later.",
+      "The thundering herd is what happens when many of those misses arrive at the same time."
+    ]
+  },
+  "takeaways": [
+    "Cache data that is read much more often than it is written.",
+    "Measure the hit ratio; size alone tells you nothing.",
+    "Choose how data expires on purpose: TTL, invalidation, or both.",
+    "Plan for an empty cache so one expired entry cannot overload the database."
+  ],
+  "appendix": [
+    { "expression": "look up", "type": "phrasal verb", "meaning": "To search for a piece of information.", "in_chapter": "a place where you keep recent answers so you can look them up quickly", "example": "I looked up the word in a dictionary.", "note": "Separable: look the word up / look it up." },
+    { "expression": "fall back on", "type": "phrasal verb", "meaning": "To use something else because your first choice did not work.", "in_chapter": "the application has to fall back on the slower source", "example": "When the Wi-Fi stopped, we fell back on mobile data." },
+    { "expression": "set up", "type": "phrasal verb", "meaning": "To prepare something so it is ready to use.", "in_chapter": "It is easy to set up", "example": "She set up a new laptop for the team." },
+    { "expression": "throw away", "type": "phrasal verb", "meaning": "To remove something because you do not need it any more.", "in_chapter": "which throws away the entry that has gone unused for the longest time", "example": "Throw away the old notes." },
+    { "expression": "run out of", "type": "phrasal verb", "meaning": "To have no more of something left.", "in_chapter": "the cache will run out of space", "example": "We ran out of coffee." },
+    { "expression": "pile up", "type": "phrasal verb", "meaning": "To increase in number and collect in one place, often more than you can handle.", "in_chapter": "Requests pile up, the database slows down", "example": "Emails piled up while I was on holiday." },
+    { "expression": "bring down", "type": "phrasal verb", "meaning": "To make a system stop working; to make something fail.", "in_chapter": "can bring a system down when it fails", "example": "A power cut brought the website down.", "note": "Separable: bring a system down / bring it down." },
+    { "expression": "low-hanging fruit", "type": "idiom", "meaning": "The easiest tasks that give a good result.", "in_chapter": "it is usually the low-hanging fruit of performance work", "example": "Fixing typos is the low-hanging fruit of editing." },
+    { "expression": "rule of thumb", "type": "idiom", "meaning": "A simple, practical guide; not an exact rule.", "in_chapter": "A useful rule of thumb", "example": "As a rule of thumb, save your work every ten minutes." },
+    { "expression": "silver bullet", "type": "idiom", "meaning": "A simple solution that fixes a hard problem completely. Usually used to say that one does not exist.", "in_chapter": "Neither pattern is a silver bullet", "example": "More staff is not a silver bullet for late projects." },
+    { "expression": "the elephant in the room", "type": "idiom", "meaning": "A big, obvious problem that people avoid talking about.", "in_chapter": "Here is the elephant in the room: a cache can lie", "example": "The budget was the elephant in the room at the meeting." },
+    { "expression": "cut corners", "type": "idiom", "meaning": "To do something badly or cheaply to save time or effort.", "in_chapter": "Teams under pressure often cut corners here", "example": "Don't cut corners on safety checks." },
+    { "expression": "hope for the best", "type": "idiom", "meaning": "To hope a situation ends well when you cannot control it, often after doing too little.", "in_chapter": "setting a very long TTL and hoping for the best", "example": "We sent the file late and hoped for the best." },
+    { "expression": "it works until it doesn't", "type": "idiom", "meaning": "Something seems fine now but will fail one day, often suddenly.", "in_chapter": "It works until it doesn't.", "example": "Skipping backups works until it doesn't.", "note": "Informal, a little ironic." },
+    { "expression": "a double-edged sword", "type": "idiom", "meaning": "Something that has both good and bad effects.", "in_chapter": "Caching is a double-edged sword", "example": "Fame can be a double-edged sword." },
+    { "expression": "sooner or later", "type": "idiom", "meaning": "At some time in the future; it will certainly happen.", "in_chapter": "sooner or later the cache will run out of space", "example": "Sooner or later you will need a new phone." }
+  ]
+}
