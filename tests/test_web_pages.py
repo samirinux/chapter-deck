@@ -90,7 +90,9 @@ class SnippetTextTests(unittest.TestCase):
 
     def test_host_is_checked_again_after_the_page_opens(self):
         prose = FENCE.sub("", link_block())
-        self.assertIn("`location.host`", prose, "a redirect can leave the host")
+        self.assertIn("`location.origin`", prose, "a redirect can leave the host")
+        # The tool takes a bare host with three parts (doc.rust-lang.org) for a token and hides it.
+        self.assertNotIn("`location.host`", prose)
 
 
 @unittest.skipUnless(shutil.which("node"), "needs Node.js")
