@@ -8,7 +8,7 @@ and the appendix needs the chapter's exact sentences.
 ## 1. Open the page
 
 1. If the tools are deferred, load them in one ToolSearch call:
-   `select:mcp__claude-in-chrome__tabs_context_mcp,mcp__claude-in-chrome__tabs_create_mcp,mcp__claude-in-chrome__navigate,mcp__claude-in-chrome__get_page_text,mcp__claude-in-chrome__javascript_tool,mcp__claude-in-chrome__find,mcp__claude-in-chrome__tabs_close_mcp`
+   `select:mcp__claude-in-chrome__tabs_context_mcp,mcp__claude-in-chrome__tabs_create_mcp,mcp__claude-in-chrome__navigate,mcp__claude-in-chrome__get_page_text,mcp__claude-in-chrome__javascript_tool,mcp__claude-in-chrome__tabs_close_mcp`
 2. Call `tabs_context_mcp` without `createIfEmpty`. If it lists tabs, add your own with
    `tabs_create_mcp`. If there are none, call it again with `createIfEmpty: true` and use the blank tab
    it opens. Work only in that tab.
@@ -36,8 +36,8 @@ JSON.stringify({
 |---|---|
 | One chapter | Go to step 3. |
 | A whole book on one page | Isolate the chapter (below), then go to step 3. If the user didn't name a chapter, ask. |
-| A table of contents or book home page | Use `find` to get the chapter's link and open it in your tab. If the user didn't name a chapter, ask. |
-| One part of a chapter split over several pages | Do step 3 on each page, following the book's own "next" link, until the next chapter starts. |
+| A table of contents or book home page | Get the address of the chapter's link (below), open it with `navigate`, then do step 2 again on the new page. If the user didn't name a chapter, ask. |
+| One part of a chapter split over several pages. The first part may be only a short introduction | Do steps 2 and 3 on each page. Then get the address of the book's own "next" link (below) and open it with `navigate`. Stop before the next chapter: the link's address or text usually shows it (`ch04-03` → `ch05-00`). If not, open the page and look at its heading. Keep a list of the pages, because step 4 opens each one again. |
 | A sign-in page, paywall, preview or CAPTCHA | Stop. Ask the user to sign in or open the full chapter in that tab, then continue. Never type passwords or try to get past the block. |
 | A PDF (Chrome's viewer gives "No text content found") | Ask the user to save the PDF and give you its path. Then read it as a PDF file. |
 
@@ -66,6 +66,43 @@ main.innerText.length
 ```
 
 If the book marks its chapters with something other than headings, use that element instead.
+
+**Get a link's address.** Run this with `javascript_tool`. Set `want` to words from the chapter's
+title or its number (`/knowledge sharing|ch0?3\b/i`), or to `/next/i` for the "next" link. It also
+searches the parts of a link that you can't see, because "next" is often only an arrow:
+
+```js
+const want = /next/i;
+[...document.links]
+  .map((a, i) => [a, i])
+  .filter(([a]) => [a.innerText, a.title, a.getAttribute('aria-label'), a.rel, a.pathname]
+    .some(s => want.test(s || '')))
+  .slice(0, 10)
+  .map(([a, i]) => [i, a.innerText.trim().replace(/\s+/g, ' ').slice(0, 40), a.href, a.host === location.host])
+```
+
+Each row is `[position, text, address, same host?]`. If several rows match, choose the chapter's own
+link: section links usually have the same address plus `#…`. Then:
+
+- **Same host (`true`):** open the address with `navigate`.
+- **Another host (`false`):** don't open it. Show the user the link's text and address, and ask first.
+  A page can give a link any name, and this browser is signed in to the user's accounts.
+- **The address is `[BLOCKED: …]`:** the tool hides some addresses that have a query
+  (`?book=1&chapter=4`). Open the link with the snippet below instead.
+- **No row is the right link:** try other words once. Then ask the user for the address of the chapter
+  or the next page. Don't guess it.
+
+For a blocked address, set `n` to the link's position. This opens it only on the same host. Otherwise
+it returns the other host's name, so ask the user:
+
+```js
+const n = 12;
+const a = document.links[n];
+a.host === location.host ? location.assign(a.href) : 'another host: ' + a.host
+```
+
+After the page opens, check `location.host` with `javascript_tool`, because a link can redirect. If the
+host is not the one you expected, don't read the page: show the user the host and ask.
 
 ## 3. Read the whole chapter
 
