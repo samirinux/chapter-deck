@@ -28,3 +28,7 @@ python3 -m unittest discover -s tests -v      # renderer tests
 claude plugin validate plugins/chapter-deck   # manifest + skill checks
 claude plugin validate .                      # marketplace checks
 ```
+
+## License
+
+[MIT](LICENSE)
