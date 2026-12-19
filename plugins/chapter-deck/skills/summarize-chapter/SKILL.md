@@ -126,6 +126,8 @@ Apply this to **all** slide text: summaries, points, definitions, meanings and t
    `python3 <skill-dir>/scripts/render_deck.py <spec>.deck.json --check`
    Fix every `error`. Treat `warning`s as fixes too, unless you have a clear reason to keep them.
 3. Render: `python3 <skill-dir>/scripts/render_deck.py <spec>.deck.json -o <same name>.html`
+   The deck uses the **dark** theme by default. If the user asks for a light or printer-friendly
+   deck, add `--theme light`, or set `"theme": "light"` in the spec so a re-render keeps it.
 4. Self-review before reporting:
    - [ ] Big idea plus 3–7 concepts cover the whole chapter, not just its start.
    - [ ] Every technical term on a slide is either in a Jargon buster or explained in place.
@@ -134,7 +136,8 @@ Apply this to **all** slide text: summaries, points, definitions, meanings and t
    - [ ] Every phrasal verb and idiom in your own slide text is in the appendix.
    - [ ] No invented examples under "From the chapter".
 5. Tell the user the HTML path and how to use it: open it in a browser, use ← → (or the on-screen
-   buttons) to move, and press **P** to print or save as PDF (one slide per page). Then give a
+   buttons) to move, press **T** to switch between dark and light, and press **P** to print or save
+   as PDF (one slide per page, in the theme on screen). Then give a
    one-line summary: number of concepts, jargon terms, and appendix entries.
 
 For several chapters, make one deck per chapter, one after another, with the same steps.

@@ -11,6 +11,7 @@ for readers whose first language is not English.
 - **Appendix**: every phrasal verb and idiom from the chapter. Each card gives the meaning in
   simple English, the exact sentence from the chapter, a new example sentence, and grammar notes.
 
+The deck uses a **dark** theme by default. Ask for a light one, or press **T** in the deck to switch.
 The output is one self-contained HTML file. It makes no network requests, so it works offline and
 can be emailed or shared as it is. Use ← → to move between slides, and press **P** to print or save
 as PDF (one slide per page).
@@ -48,6 +49,7 @@ You can run the renderer yourself:
 ```bash
 python3 skills/summarize-chapter/scripts/render_deck.py my-chapter.deck.json --check
 python3 skills/summarize-chapter/scripts/render_deck.py my-chapter.deck.json -o my-chapter.html
+python3 skills/summarize-chapter/scripts/render_deck.py my-chapter.deck.json --theme light   # light colours
 ```
 
 `skills/summarize-chapter/examples/` holds a sample chapter and the deck spec made from it.

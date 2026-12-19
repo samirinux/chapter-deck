@@ -26,6 +26,8 @@ MAX_JARGON = 4
 MAX_POINT_CHARS = 170
 MAX_DEFINITION_CHARS = 200
 EXPRESSION_TYPES = ("phrasal verb", "idiom")
+THEMES = ("dark", "light")
+DEFAULT_THEME = "dark"
 
 
 class SpecError(Exception):
@@ -208,7 +210,12 @@ def validate(spec: Any) -> tuple[dict[str, Any], Report]:
             else:
                 term_owner[t] = i
 
+    theme = _opt_str(spec, "theme", "root", report).lower()
+    if theme and theme not in THEMES:
+        report.errors.append(f"theme: must be one of {', '.join(THEMES)} (got {theme!r})")
+
     normalised = {
+        "theme": theme or None,
         "book": book,
         "big_idea": big_idea,
         "concepts": concepts,
@@ -275,7 +282,7 @@ def render_title(spec: dict[str, Any]) -> str:
         f'<p class="kicker">{esc(b["title"])}</p>'
         f'<h1>{esc(chapter_label(b))}<br><span class="ct">{esc(b["chapter_title"])}</span></h1>'
         + (f'<p class="meta">{meta}</p>' if meta else "")
-        + '<p class="hint">Use ← → to move · <kbd>P</kbd> to print / save as PDF</p>'
+        + '<p class="hint">Use ← → to move · <kbd>T</kbd> light / dark · <kbd>P</kbd> print / save as PDF</p>'
     )
     return slide("title", body, b, "Title")
 
@@ -387,7 +394,11 @@ def render_appendix(spec: dict[str, Any]) -> list[str]:
     return slides
 
 
-def render(spec: dict[str, Any]) -> str:
+def render(spec: dict[str, Any], theme: str | None = None) -> str:
+    """Render the deck. Theme precedence: argument, then spec["theme"], then DEFAULT_THEME."""
+    theme = theme or spec.get("theme") or DEFAULT_THEME
+    if theme not in THEMES:
+        raise ValueError(f"unknown theme {theme!r}; expected one of {THEMES}")
     slides = [render_title(spec), render_overview(spec)]
     slides += [render_concept(spec, i, c) for i, c in enumerate(spec["concepts"], start=1)]
     if spec["connections"]:
@@ -398,27 +409,37 @@ def render(spec: dict[str, Any]) -> str:
     slides += render_appendix(spec)
     b = spec["book"]
     doc_title = f'{b["title"]} — {chapter_label(b)}: {b["chapter_title"]}'
-    return TEMPLATE.replace("{{TITLE}}", esc(doc_title)).replace("{{SLIDES}}", "\n".join(slides))
+    return TEMPLATE.replace("{{THEME}}", theme).replace("{{TITLE}}", esc(doc_title)).replace("{{SLIDES}}", "\n".join(slides))
 
 
 TEMPLATE = """<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="{{THEME}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{TITLE}}</title>
 <style>
 :root{
-  --paper:#fbf8f2; --ink:#1d2433; --muted:#5b6475; --line:#e4ddd0;
-  --accent:#1f6f78; --accent-soft:#e3f0f0;
-  --jb:#fff4d6; --jb-line:#e8c56a; --jb-ink:#5a4310;
-  --card:#ffffff;
+  --stage:#2b303b; --paper:#fbf8f2; --ink:#1d2433; --muted:#5b6475; --line:#e4ddd0;
+  --summary:#2d3a52; --example:#f1ece2; --kbd:#ffffff; --shadow:rgba(0,0,0,.35);
+  --accent:#1f6f78; --accent-soft:#e3f0f0; --on-accent:#ffffff;
+  --jb:#fff4d6; --jb-line:#e8c56a; --jb-ink:#5a4310; --jb-term:#3b2c08; --jb-icon-ink:#ffffff;
+  --card:#ffffff; --nav:rgba(29,36,51,.75); --nav-hover:rgba(29,36,51,.95);
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --stage:#07090d; --paper:#121722; --ink:#e7ebf2; --muted:#98a2b3; --line:#283041;
+  --summary:#c5d0e3; --example:#1b2130; --kbd:#1b2130; --shadow:rgba(0,0,0,.6);
+  --accent:#5cc2cc; --accent-soft:#14333a; --on-accent:#08191c;
+  --jb:#2a2312; --jb-line:#c9a23c; --jb-ink:#eadbb4; --jb-term:#ffd66b; --jb-icon-ink:#2a2312;
+  --card:#1a2030; --nav:rgba(231,235,242,.16); --nav-hover:rgba(231,235,242,.3);
+  color-scheme:dark;
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:#2b303b;font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;color:var(--ink)}
+html,body{margin:0;height:100%;background:var(--stage);font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;color:var(--ink)}
 #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
 #deck{width:1280px;height:720px;position:relative;transform-origin:center center}
-.slide{position:absolute;inset:0;background:var(--paper);display:none;flex-direction:column;padding:56px 72px 0;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.slide{position:absolute;inset:0;background:var(--paper);display:none;flex-direction:column;padding:56px 72px 0;border-radius:6px;box-shadow:0 10px 40px var(--shadow)}
 .slide.active{display:flex}
 .inner{flex:1;min-height:0;display:flex;flex-direction:column}
 .foot{height:48px;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
@@ -432,31 +453,31 @@ h2.sub{font-size:24px;margin:28px 0 12px;color:var(--muted)}
 .title .kicker{font-size:18px}
 .meta{font-size:22px;color:var(--muted);margin:0}
 .hint{margin-top:auto;margin-bottom:24px;color:var(--muted);font-size:14px}
-kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 6px;background:#fff;font-size:13px}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 6px;background:var(--kbd);font-size:13px}
 .bigidea{font-family:Georgia,serif;font-size:30px;line-height:1.35;margin:0;padding:18px 24px;background:var(--accent-soft);border-left:6px solid var(--accent);border-radius:4px}
 .roadmap{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:16px 32px;font-size:24px}
 .roadmap li{display:flex;gap:12px;align-items:center}
-.roadmap .n{flex:none;width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px}
+.roadmap .n{flex:none;width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px}
 .cols{display:flex;gap:36px;flex:1;min-height:0}
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
-.summary{font-size:22px;line-height:1.4;margin:0 0 14px;color:#2d3a52;font-weight:600}
+.summary{font-size:22px;line-height:1.4;margin:0 0 14px;color:var(--summary);font-weight:600}
 .points{margin:0;padding-left:24px;font-size:20px;line-height:1.45}
 .points li{margin-bottom:8px}
 .points li::marker{color:var(--accent)}
 .points.big{font-size:24px;line-height:1.5}
 .points.big li{margin-bottom:14px}
 .example,.why{margin-top:12px;font-size:17px;line-height:1.45;padding:10px 14px;border-radius:4px}
-.example{background:#f1ece2;font-style:italic}
+.example{background:var(--example);font-style:italic}
 .why{background:var(--accent-soft)}
 .example b,.why b{display:block;font-style:normal;font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:2px}
 .term{text-decoration:underline dotted var(--jb-line) 3px;text-underline-offset:4px}
 .jargon{flex:0 0 340px;align-self:flex-start;max-height:100%;overflow:hidden;background:var(--jb);border:2px solid var(--jb-line);border-radius:10px;padding:16px 20px;color:var(--jb-ink)}
 .jargon h3{margin:0 0 10px;font-size:18px;text-transform:uppercase;letter-spacing:.08em;display:flex;align-items:center;gap:10px}
-.jb-icon{width:26px;height:26px;border-radius:50%;background:var(--jb-line);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-family:Georgia,serif;font-size:18px}
+.jb-icon{width:26px;height:26px;border-radius:50%;background:var(--jb-line);color:var(--jb-icon-ink);display:inline-flex;align-items:center;justify-content:center;font-family:Georgia,serif;font-size:18px}
 .jargon dl{margin:0}
 .jb-entry{padding:8px 0;border-top:1px dashed var(--jb-line)}
 .jb-entry:first-child{border-top:0;padding-top:0}
-.jargon dt{font-weight:700;font-size:17px;color:#3b2c08}
+.jargon dt{font-weight:700;font-size:17px;color:var(--jb-term)}
 .jargon dd{margin:2px 0 0;font-size:15px;line-height:1.4}
 .analogy{display:block;margin-top:4px;font-style:italic}
 .howto{font-size:19px;line-height:1.45;max-width:1040px;margin-bottom:8px}
@@ -474,8 +495,8 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 .card .quote b,.card .ex b{font-style:normal;color:var(--ink)}
 .card .note{font-size:13px;color:var(--muted)}
 #nav{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:2}
-#nav button{background:rgba(29,36,51,.75);color:#fff;border:0;border-radius:4px;padding:6px 12px;font-size:16px;cursor:pointer}
-#nav button:hover{background:rgba(29,36,51,.95)}
+#nav button{background:var(--nav);color:#fff;border:0;border-radius:4px;padding:6px 12px;font-size:16px;cursor:pointer}
+#nav button:hover{background:var(--nav-hover)}
 @media print{
   @page{size:1280px 720px;margin:0}
   html,body{background:none;height:auto}
@@ -506,6 +527,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
     else if(['ArrowLeft','PageUp','Backspace'].indexOf(e.key)>=0){e.preventDefault();show(i-1);}
     else if(e.key==='Home'){show(0);}else if(e.key==='End'){show(slides.length-1);}
     else if(e.key==='p'||e.key==='P'){window.print();}
+    else if(e.key==='t'||e.key==='T'){var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';}
   });
   document.getElementById('prev').onclick=function(){show(i-1);};
   document.getElementById('next').onclick=function(){show(i+1);};
@@ -526,6 +548,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("spec", type=Path, help="deck spec JSON file")
     ap.add_argument("-o", "--output", type=Path, help="output HTML path (default: spec name with .html)")
     ap.add_argument("--check", action="store_true", help="validate only; do not write HTML")
+    ap.add_argument(
+        "--theme",
+        choices=THEMES,
+        help=f'colour theme (default: the spec\'s "theme" field, else {DEFAULT_THEME}); press T in the deck to switch',
+    )
     args = ap.parse_args(argv)
 
     try:
@@ -547,7 +574,7 @@ def main(argv: list[str] | None = None) -> int:
 
     out = args.output or args.spec.with_suffix(".html")
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(render(spec), encoding="utf-8")
+    out.write_text(render(spec, args.theme), encoding="utf-8")
     print(f"wrote {out}")
     return 0
 

@@ -1,6 +1,6 @@
 {
   "name": "chapter-deck",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Summarise a book chapter's main concepts as a slide deck for non-native English readers, with a Jargon buster box on each slide and an appendix of phrasal verbs and idioms.",
   "author": {
     "name": "samirinux"

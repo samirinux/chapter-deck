@@ -140,6 +140,36 @@ class RenderTests(unittest.TestCase):
         self.assertIn(">Phrasal verbs</h2>", out)
         self.assertLess(out.index(">Phrasal verbs</h2>"), out.index("Idioms (1/2)"))
 
+    def test_theme_defaults_to_dark(self):
+        self.assertIn('data-theme="dark"', self.render(minimal()))
+
+    def test_theme_argument_overrides_spec(self):
+        s = minimal()
+        s["theme"] = "light"
+        norm, _ = rd.validate(s)
+        self.assertIn('data-theme="light"', rd.render(norm))
+        self.assertIn('data-theme="dark"', rd.render(norm, "dark"))
+
+    def test_unknown_theme_is_an_error(self):
+        s = minimal()
+        s["theme"] = "neon"
+        _, report = rd.validate(s)
+        self.assertTrue(any(e.startswith("theme:") for e in report.errors))
+        norm, _ = rd.validate(minimal())
+        with self.assertRaises(ValueError):
+            rd.render(norm, "neon")
+
+    def test_every_colour_variable_is_defined_for_both_themes(self):
+        import re as _re
+        css = rd.TEMPLATE
+        light = css[css.index(":root{"):css.index(":root[data-theme")]
+        dark = css[css.index(':root[data-theme="dark"]'):]
+        dark = dark[:dark.index("}")]
+        names = lambda block: set(_re.findall(r"(--[\w-]+):", block))
+        self.assertEqual(names(light), names(dark))
+        used = set(_re.findall(r"var\((--[\w-]+)\)", css))
+        self.assertLessEqual(used, names(light))
+
     def test_sample_renders_with_no_warnings(self):
         norm, report = rd.validate(json.loads(SAMPLE.read_text()))
         self.assertEqual(report.errors, [])
@@ -170,6 +200,14 @@ class CliTests(unittest.TestCase):
             r = self.run_cli(str(SAMPLE), "-o", str(out))
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertTrue(out.read_text().startswith("<!DOCTYPE html>"))
+
+    def test_theme_flag(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "deck.html"
+            r = self.run_cli(str(SAMPLE), "-o", str(out), "--theme", "light")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('data-theme="light"', out.read_text())
+            self.assertNotEqual(self.run_cli(str(SAMPLE), "--theme", "neon").returncode, 0)
 
     def test_invalid_spec_exits_1(self):
         with tempfile.TemporaryDirectory() as d:
