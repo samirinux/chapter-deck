@@ -82,7 +82,8 @@ const want = /next/i;
 ```
 
 Each row is `[position, text, address, same host?]`. If several rows match, choose the chapter's own
-link: section links usually have the same address plus `#…`. Then:
+link: section links usually have the same address plus `#…`. Rows with the same address are the same
+link. Then:
 
 - **Same host (`true`):** open the address with `navigate`.
 - **Another host (`false`):** don't open it. Show the user the link's text and address, and ask first.
@@ -101,8 +102,8 @@ const a = document.links[n];
 a.host === location.host ? location.assign(a.href) : 'another host: ' + a.host
 ```
 
-After the page opens, check `location.host` with `javascript_tool`, because a link can redirect. If the
-host is not the one you expected, don't read the page: show the user the host and ask.
+After the page opens, check `location.origin` with `javascript_tool`, because a link can redirect. If
+the host is not the one you expected, don't read the page: show the user the result and ask.
 
 ## 3. Read the whole chapter
 
