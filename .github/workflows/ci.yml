@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Renderer tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # Oldest version the README promises, and the newest.
+        python: ["3.9", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+  validate:
+    name: Validate plugin and marketplace
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Latest CLI on purpose: the job should fail when Claude Code's
+      # validator adds a rule the plugin no longer meets.
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Show Claude Code version
+        run: claude --version
+      # No API key needed: validation is a local check.
+      - name: Validate plugin
+        run: claude plugin validate plugins/chapter-deck --strict
+      - name: Validate marketplace
+        run: claude plugin validate . --strict
