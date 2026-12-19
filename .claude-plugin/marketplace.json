@@ -1,0 +1,14 @@
+{
+  "name": "chapter-deck-marketplace",
+  "description": "Claude Code plugins for studying books: chapter summaries as slide decks for non-native English readers.",
+  "owner": {
+    "name": "samirinux"
+  },
+  "plugins": [
+    {
+      "name": "chapter-deck",
+      "source": "./plugins/chapter-deck",
+      "description": "Summarise a book chapter's main concepts as a slide deck with Jargon buster boxes and a phrasal-verb/idiom appendix for non-native English readers."
+    }
+  ]
+}

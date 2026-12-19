@@ -1,0 +1,140 @@
+---
+name: summarize-chapter
+description: Turn one book chapter into a slide deck of its main concepts, written for non-native English readers. Each concept slide has a "Jargon buster" side box that explains technical terms in plain English, and an appendix explains the chapter's phrasal verbs and idioms. Use when the user asks to summarise, explain, or make slides, a deck, or a presentation from a book chapter (PDF, EPUB, Markdown, text, HTML or Word file, or pasted text).
+argument-hint: "<path-to-book-or-chapter> [chapter number or title]"
+---
+
+# Summarise a book chapter as a slide deck
+
+You produce **one self-contained HTML slide deck per chapter**. You write the content as a JSON
+spec; the bundled renderer turns it into slides, so layout is always consistent. Never hand-write
+the HTML.
+
+The reader is an intelligent adult **whose first language is not English**. Every choice below
+follows from that: plain words, short sentences, technical terms explained, and expressions that
+can't be understood word by word gathered in an appendix.
+
+## Inputs
+
+`$ARGUMENTS` may hold a file path and a chapter number or title. If either is missing or unclear,
+ask once. Ask about the file if there is none. Ask about the chapter if the file holds more than one.
+
+| Source | How to read it |
+|---|---|
+| PDF | Read tool with `pages` (max 20 pages per call). Find the chapter's page range from the table of contents first. |
+| EPUB | `unzip -o book.epub -d <scratch dir>`, find the chapter's XHTML via `OEBPS/*.opf` / `toc.ncx` / `nav.xhtml`, then read it. |
+| `.md`, `.txt`, `.html` | Read directly. Find the chapter heading with Grep. |
+| `.docx` | `unzip -p file.docx word/document.xml` and strip tags, or use a docx skill if one is available. |
+| Pasted text | Use it as given. |
+
+If the user names a book but gives no text, say that the deck needs the chapter text. Without it,
+quotes and the phrasal-verb appendix can't be checked against the source. If they still want a
+deck, build it from general knowledge. Put "Based on general knowledge, not the chapter text" in
+`book.pages`, leave every `in_chapter` empty, and use only appendix expressions that appear in
+your own slide text.
+
+**Read the whole chapter before writing anything.** Don't summarise from the first few pages, and
+don't summarise only the section headings.
+
+## Step 1: Find the main concepts
+
+1. Write the **big idea**: one sentence (max ~35 words) that says what the whole chapter argues
+   or teaches.
+2. Choose **3–7 main concepts**. A concept is an idea the author explains or argues for, not just a
+   section title. Merge small sections that serve one idea. Split a long section that carries two.
+   Keep the chapter's order unless another order is clearly easier to follow.
+3. For each concept collect:
+   - `title`: 2–7 words.
+   - `summary`: one sentence stating the concept's claim (not "This section discusses…").
+   - `points`: 2–5 bullets that explain it (how it works, the reason, the limits, the
+     consequence). Under ~170 characters each.
+   - `example` (optional): a case, number, story or quote the chapter itself uses. Shown as
+     "From the chapter", so never invent one here.
+   - `why_it_matters` (optional): one sentence of practical consequence.
+   - `source` (optional): page or section reference, e.g. `pp. 112–118` or `§4.3`.
+4. Optional `connections`: 2–5 bullets on how the concepts relate. Use this when the chapter builds
+   an argument step by step.
+5. `takeaways`: 3–5 bullets a reader should remember a week later.
+
+## Step 2: Jargon buster (per concept slide)
+
+Jargon is any technical, academic or domain-specific term that an educated non-specialist reader
+would not know. That includes acronyms, field-specific meanings of ordinary words ("stale" data,
+a "hit"), and Latin or Greek terms.
+
+- Put a term in the `jargon` list of the **first concept slide where it is used**. Define each term
+  only once in the whole deck.
+- Max **4 terms per slide**. If a slide needs more, the concept is too dense: split it, or explain a
+  term inside a bullet.
+- `definition`: plain English, max ~30 words, no new jargon inside the definition, no circular
+  definitions. Start with what the thing *is* or *does*.
+- `analogy` (optional): a short everyday comparison, only when it really helps. It is shown after
+  "Think of it like:", so write only the comparison: `a notepad on your desk`, not `Like a notepad…`.
+- Use the term in the slide text (summary or points) so the reader sees it in context. The
+  renderer underlines its first use, including a simple plural (`cache` → `caches`).
+
+## Step 3: Appendix of phrasal verbs and idioms
+
+This is for the non-native reader. **Scan the full chapter text sentence by sentence**, plus your own
+slide text, and collect:
+
+- **Phrasal verbs**: verb + particle(s) whose meaning is not simply the sum of the words
+  (`carry out`, `figure out`, `fall back on`, `bring down`). Skip fully literal uses ("he walked
+  out of the room") unless a learner could still misread them.
+- **Idioms**: fixed expressions whose meaning can't be guessed from the words (`low-hanging fruit`,
+  `rule of thumb`, `the elephant in the room`, `a double-edged sword`). Treat common figurative
+  set phrases (`sooner or later`, `at stake`) as idioms too.
+
+For each entry:
+
+| Field | Rule |
+|---|---|
+| `expression` | Dictionary (base) form: `fall back on`, not `fell back on`. |
+| `type` | Exactly `phrasal verb` or `idiom`. |
+| `meaning` | Simple English (around CEFR B1), one sentence, the sense **used in this chapter**. |
+| `in_chapter` | A **verbatim** extract from the chapter containing it, max ~25 words. Don't paraphrase. Empty only if the expression came from your own slide text. |
+| `example` | A new, short, everyday sentence. Not taken from the chapter. |
+| `note` (optional) | Useful grammar or usage: "Separable: set the system up / set it up", "Informal", "Usually negative". |
+
+Include every expression a learner might stumble on, up to about 30. If there are more, keep the
+ones that matter for understanding the chapter's argument and the most common general-English ones.
+List each expression once. The renderer groups by type and adds an explanatory intro slide.
+
+## Step 4: Write for a non-native reader
+
+Apply this to **all** slide text: summaries, points, definitions, meanings and takeaways.
+
+- Short sentences (aim for under 20 words), active voice, common words.
+- One idea per bullet. Use digits for numbers (`10 times`, `95%`).
+- **Don't use idioms or phrasal verbs in your own text** when a plain word works ("remove", not
+  "get rid of"). If you do use one, it **must** appear in the appendix.
+- Prefer the author's own terminology for key concepts (it's what the reader will meet in the book),
+  but put each such term in the Jargon buster.
+- Stay faithful to the source. Don't add claims the chapter doesn't make. Mark any of your own
+  interpretation in the text, e.g. "In other words, …". Keep quotes short and exact.
+- `**bold**` and `*italic*` are the only formatting the renderer supports.
+
+## Step 5: Build, check and render
+
+1. Write the spec to `chapter-decks/<book-slug>-ch<NN>.deck.json` in the current directory, unless
+   the user named another place. The full field reference is in
+   [references/deck-schema.md](references/deck-schema.md). A complete worked example
+   ([examples/sample-deck.json](examples/sample-deck.json)) was made from
+   [examples/sample-chapter.md](examples/sample-chapter.md). Read both the first time you use this
+   skill.
+2. Validate, using the `scripts/render_deck.py` file in this skill's base directory:
+   `python3 <skill-dir>/scripts/render_deck.py <spec>.deck.json --check`
+   Fix every `error`. Treat `warning`s as fixes too, unless you have a clear reason to keep them.
+3. Render: `python3 <skill-dir>/scripts/render_deck.py <spec>.deck.json -o <same name>.html`
+4. Self-review before reporting:
+   - [ ] Big idea plus 3–7 concepts cover the whole chapter, not just its start.
+   - [ ] Every technical term on a slide is either in a Jargon buster or explained in place.
+   - [ ] No definition uses an unexplained technical word.
+   - [ ] Every `in_chapter` quote really appears in the chapter text (Grep the source if you can).
+   - [ ] Every phrasal verb and idiom in your own slide text is in the appendix.
+   - [ ] No invented examples under "From the chapter".
+5. Tell the user the HTML path and how to use it: open it in a browser, use ← → (or the on-screen
+   buttons) to move, and press **P** to print or save as PDF (one slide per page). Then give a
+   one-line summary: number of concepts, jargon terms, and appendix entries.
+
+For several chapters, make one deck per chapter, one after another, with the same steps.

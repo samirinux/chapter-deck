@@ -1,0 +1,57 @@
+# chapter-deck
+
+A Claude Code plugin that turns one book chapter into a slide deck of its **main concepts**, written
+for readers whose first language is not English.
+
+- **Concept slides**: the chapter's big idea, then 3–7 concepts, each with a one-sentence claim,
+  short bullet points, and an example from the chapter.
+- **Jargon buster**: a side box on each concept slide that explains that slide's technical terms in
+  plain English, sometimes with an everyday comparison. The first use of each term on the slide is
+  underlined.
+- **Appendix**: every phrasal verb and idiom from the chapter. Each card gives the meaning in
+  simple English, the exact sentence from the chapter, a new example sentence, and grammar notes.
+
+The output is one self-contained HTML file. It makes no network requests, so it works offline and
+can be emailed or shared as it is. Use ← → to move between slides, and press **P** to print or save
+as PDF (one slide per page).
+
+## Install
+
+```
+/plugin install chapter-deck --marketplace samirinux/chapter-deck
+```
+
+On Claude Code older than 2.1.275, run `/plugin marketplace add samirinux/chapter-deck`, then
+`/plugin install chapter-deck@chapter-deck-marketplace`. To install from a local checkout instead, run `/plugin marketplace add ./path/to/repo`, then
+`/plugin install chapter-deck@chapter-deck-marketplace`.
+
+## Use
+
+```
+/chapter-deck:summarize-chapter path/to/book.pdf 4
+```
+
+Or just ask: *"Make slides of chapter 3 of ~/books/design.epub"*. The skill loads automatically.
+
+Supported input: PDF, EPUB, Markdown, plain text, HTML, Word (`.docx`), or pasted text.
+
+## How it works
+
+Claude reads the whole chapter and writes the content as a JSON spec (see
+`skills/summarize-chapter/references/deck-schema.md`). The bundled `scripts/render_deck.py`
+(Python 3.9+, standard library only) checks the spec and renders the deck. Keeping layout in code
+makes every deck look the same and stops slides from overflowing. The checker warns about crowded
+slides, over-long text, and terms defined twice.
+
+You can run the renderer yourself:
+
+```bash
+python3 skills/summarize-chapter/scripts/render_deck.py my-chapter.deck.json --check
+python3 skills/summarize-chapter/scripts/render_deck.py my-chapter.deck.json -o my-chapter.html
+```
+
+`skills/summarize-chapter/examples/` holds a sample chapter and the deck spec made from it.
+
+## Requirements
+
+`python3` on `PATH`. No other dependencies.
