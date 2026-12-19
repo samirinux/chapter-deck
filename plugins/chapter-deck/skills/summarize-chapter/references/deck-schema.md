@@ -6,6 +6,7 @@ Strings are plain text. Only `**bold**` and `*italic*` are interpreted; everythi
 
 ```jsonc
 {
+  "theme": "dark | light, optional (default dark; the --theme flag overrides it)",
   "book": {
     "title": "string, required",
     "author": "string, optional",
@@ -48,6 +49,12 @@ Strings are plain text. Only `**bold**` and `*italic*` are interpreted; everythi
   ]
 }
 ```
+
+## Themes
+
+`dark` (default) and `light` share one layout and differ only in colour. They are set with
+`--theme` or the spec's `theme` field. In the browser, **T** switches between them, and print/PDF
+uses whichever is on screen. Use `light` for decks that will be printed on paper.
 
 ## Slide order produced
 
