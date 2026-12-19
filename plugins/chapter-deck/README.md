@@ -55,3 +55,7 @@ python3 skills/summarize-chapter/scripts/render_deck.py my-chapter.deck.json -o 
 ## Requirements
 
 `python3` on `PATH`. No other dependencies.
+
+## License
+
+MIT. See [LICENSE](../../LICENSE) at the repository root.
