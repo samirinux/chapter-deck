@@ -14,13 +14,18 @@ concurrency:
 jobs:
   test:
     name: Renderer tests (Python ${{ matrix.python }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        # Oldest version the README promises, and the newest.
-        python: ["3.9", "3.13"]
+        # Oldest version the README promises, and the newest. setup-python has
+        # no 3.9 build for ubuntu-latest (26.04), so 3.9 runs on 24.04.
+        include:
+          - python: "3.9"
+            os: ubuntu-24.04
+          - python: "3.13"
+            os: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
