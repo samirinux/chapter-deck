@@ -48,6 +48,15 @@ JSON.stringify({
 | A sign-in page, paywall, preview or CAPTCHA | Stop. Ask the user to sign in or open the full chapter in that tab, then continue. Never type passwords or try to get past the block. |
 | A PDF (`pdf` is `true`) | Ask the user to save the PDF and give you its path. Then read it as a PDF file. |
 
+A page can fit more than one row. Use the first of these that fits:
+
+1. A sign-in page or a PDF: follow its row.
+2. `frames` isn't 0: load the rest of the page (below), even if the text looks like a table of
+   contents. A reader app shows the contents beside a frame that holds the book.
+3. A table of contents or a whole book: follow its row, however little text the page has.
+4. `chars` is under about 10,000: load the rest of the page. Then follow the row for one chapter, or
+   for one part of a chapter.
+
 **Load the rest of the page.** Run this with `javascript_tool`. It scrolls down one screen a second,
 until nothing has changed for 5 seconds. It stops after about 20 seconds, because the tool ends a
 script after 45, and Chrome slows down a page in a background window:
@@ -158,10 +167,12 @@ Before you go on, check that:
 
 - there is no `[output truncated at …]` line. If there is, call it again with a larger `max_chars`;
 - if the result was saved to a file because it is long, you have read that whole file;
-- the text has all the chapter's headings from step 2, and its length is close to `chars`, or to the
-  length of the chapter you isolated. (`chars` also counts menus.) If a heading is missing, or menus
-  don't explain the difference, the tool read only one part of the page. Isolate the chapter (step 2),
-  then do this step again;
+- the text has the headings that step 2 listed for this chapter, and its length is close to `chars`,
+  or to the length of the chapter you isolated. (`chars` also counts menus.) Leave out headings that
+  are not part of the chapter, such as the book's title or a hidden menu heading. Step 2 lists only
+  the first 25, so in a long chapter also rely on the length and the ending. If a heading of the
+  chapter is missing, or menus don't explain the difference, the tool read only one part of the page.
+  Isolate the chapter (step 2), then do this step again;
 - the main text starts at its heading and reaches its real ending, not the middle of an argument.
   Footnotes and a licence line may come after it. If it doesn't, load the rest of the page (step 2)
   and read it again. If that doesn't help, stop and ask the user for a file or pasted text.

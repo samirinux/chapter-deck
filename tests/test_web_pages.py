@@ -151,6 +151,12 @@ def quote_snippet() -> str:
     return snippet
 
 
+def first_part(title: str) -> str:
+    """The text of the step called `title`, up to its first bold block."""
+    assert title in DOC, f"no {title} in the file"
+    return DOC.split(title, 1)[1].split("\n**", 1)[0]
+
+
 def first_snippet_after(title: str) -> str:
     assert title in DOC, f"no {title} in the file"
     return snippets(DOC.split(title, 1)[1])[0]
@@ -199,6 +205,17 @@ class SnippetTextTests(unittest.TestCase):
     def test_step_3_gets_the_length_before_the_text(self):
         step = DOC.split("\n## 3. ", 1)[1].split("\n## ", 1)[0]
         self.assertIn("`max_chars: 1`", step)
+
+    def test_step_2_says_which_row_wins_when_several_fit(self):
+        step = first_part(MEASURE_STEP)
+        self.assertIn("more than one row", step)
+        # A reader app shows its table of contents beside a large frame.
+        self.assertRegex(step, r"even if the text looks like a\s+table of contents")
+
+    def test_step_3_allows_for_headings_that_step_2_cannot_show(self):
+        step = DOC.split("\n## 3. ", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("first 25", step)
+        self.assertRegex(step, r"not part of\s+the chapter")
 
 
 @unittest.skipUnless(shutil.which("node"), "needs Node.js")
