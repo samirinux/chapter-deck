@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: deck-approved-first-time
+expected_outcome: |
+  The reader approves the deck, so Claude answers briefly and does nothing more: no edit, no render, no new question.
+context:
+  scaffold_script: place-files.sh
