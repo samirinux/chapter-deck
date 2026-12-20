@@ -38,6 +38,15 @@ The chapter can also be a web page:
 /chapter-deck:summarize-chapter https://abseil.io/resources/swe-book/html/ch01.html
 ```
 
+The URL can also be the book's contents page, if you name the chapter, or the first page of a chapter
+that is split over several pages:
+
+```
+/chapter-deck:summarize-chapter https://abseil.io/resources/swe-book/html/toc.html 3
+```
+
+Claude follows the book's own links, and asks you before it opens a link to another site.
+
 Or just ask: *"Make slides of chapter 3 of ~/books/design.epub"*. The skill loads automatically.
 
 Supported input: PDF, EPUB, Markdown, plain text, HTML, Word (`.docx`), a web page URL, or pasted
