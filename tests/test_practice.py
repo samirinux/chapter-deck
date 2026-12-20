@@ -236,6 +236,93 @@ class CliTests(unittest.TestCase):
     def record_fails(self):
         return self.run_cli("record", self.bank, "p11", "got", stdin="x", code=1)
 
+    def progress(self):
+        return self.dir / "b-ch01.progress.json"
+
+    def schedule(self, pid):
+        return self.entry(pid)["box"], self.entry(pid)["due"]
+
+    def climb(self, *pids):
+        """Three right answers: box 3, next review on 2026-01-12."""
+        for day in ("2026-01-01", "2026-01-02", "2026-01-05"):
+            for pid in pids:
+                self.record(pid, "got", day)
+
+    def test_second_try_on_the_same_day_never_moves_the_box_back_again(self):
+        for first, second, box in (("partial", "got", 2), ("partial", "partial", 2),
+                                   ("partial", "missed", 2), ("missed", "got", 0)):
+            with self.subTest(first=first, second=second):
+                self.progress().unlink(missing_ok=True)
+                self.climb("p11")
+                self.record("p11", first, "2026-01-12")
+                self.record("p11", second, "2026-01-12", "--helped")
+                self.assertEqual(self.schedule("p11"), (box, "2026-01-13"))
+
+    def test_partial_on_a_later_day_moves_back_again(self):
+        self.climb("p11")
+        self.record("p11", "partial", "2026-01-12")
+        self.record("p11", "partial", "2026-01-13")
+        self.assertEqual(self.schedule("p11"), (1, "2026-01-14"))
+
+    def test_miss_after_a_right_answer_on_the_same_day_still_counts(self):
+        self.climb("p11")
+        self.record("p11", "got", "2026-01-12")
+        self.record("p11", "missed", "2026-01-12")
+        self.assertEqual(self.schedule("p11"), (0, "2026-01-13"))
+
+    def test_planned_problem_does_not_count_until_asked(self):
+        for day in ("2026-01-01", "2026-01-02"):
+            for pid in ("p11", "p12", "p13"):
+                self.record(pid, "got", day)
+        b = bank()
+        b["problems"].append({**problem("p14", "apply", "c1"), "first_due": "2026-01-09"})
+        self.save(b)
+        for day in ("2026-01-02", "2026-01-09"):  # before it opens, and once it is due
+            self.assertIn("| solid | solid | solid | yes |", self.run_cli("status", self.bank, "--today", day))
+        self.record("p14", "got", "2026-01-09")
+        self.assertIn("| solid | solid | once | no |", self.run_cli("status", self.bank, "--today", "2026-01-09"))
+
+    def test_kind_with_only_a_planned_problem_shows_new(self):
+        b = bank()
+        b["problems"][3]["first_due"] = "2026-02-01"
+        self.save(b)
+        self.assertIn("| new | new | new | no |", self.run_cli("status", self.bank))
+
+    def test_replace_leaves_the_same_schedule_as_the_right_grade_first(self):
+        self.climb("p11", "p12")
+        self.record("p11", "missed", "2026-01-12")
+        self.record("p11", "got", "2026-01-12", "--replace")
+        self.record("p12", "got", "2026-01-12")
+        self.assertEqual(self.schedule("p11"), self.schedule("p12"))
+        self.assertEqual(self.entry("p11")["attempts"], self.entry("p12")["attempts"])
+
+    def test_replace_counts_from_the_day_of_the_replaced_answer(self):
+        self.record("p11", "missed", "2026-01-01")
+        self.record("p11", "got", "2026-01-03", "--replace")
+        self.assertEqual(self.schedule("p11"), (1, "2026-01-02"))
+        self.assertEqual([a["date"] for a in self.entry("p11")["attempts"]], ["2026-01-01"])
+
+    def test_replace_changes_only_the_last_answer(self):
+        self.record("p11", "partial", "2026-01-01", said="first")
+        self.record("p11", "missed", "2026-01-01", "--helped", said="second")
+        self.record("p11", "got", "2026-01-01", "--helped", "--replace", said="second")
+        self.assertEqual([(a["said"], a["result"]) for a in self.entry("p11")["attempts"]],
+                         [("first", "partial"), ("second", "partial")])
+
+    def test_replace_needs_a_saved_answer(self):
+        out = self.run_cli("record", self.bank, "p11", "got", "--replace", stdin="x", code=1)
+        self.assertIn("no saved answer", out)
+        self.assertFalse(self.progress().exists())
+
+    def test_replace_works_on_a_progress_file_from_0_4_0(self):
+        # 0.4.0 took two steps back for a partial answer plus its second try: box 3 ended on 1.
+        answers = (("01", "got"), ("02", "got"), ("05", "got"), ("12", "partial"), ("12", "partial"))
+        attempts = [{"date": f"2026-01-{d}", "result": r, "helped": False, "said": "s"} for d, r in answers]
+        entry = {"box": 1, "due": "2026-01-13", "attempts": attempts}
+        self.progress().write_text(json.dumps({"problems": {"p11": entry}}), "utf-8")
+        self.record("p11", "got", "2026-01-12", "--helped", "--replace")
+        self.assertEqual(self.schedule("p11"), (2, "2026-01-13"))
+
     def test_empty_directory(self):
         with tempfile.TemporaryDirectory() as empty:
             self.assertIn("no problem banks", self.run_cli("next", empty, code=1))
