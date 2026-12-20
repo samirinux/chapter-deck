@@ -210,7 +210,7 @@ class SnippetTextTests(unittest.TestCase):
         step = first_part(MEASURE_STEP)
         self.assertIn("more than one row", step)
         # A reader app shows its table of contents beside a large frame.
-        self.assertRegex(step, r"even if the text looks like a\s+table of contents")
+        self.assertRegex(step, r"even if the text looks like a\s+table\s+of\s+contents")
 
     def test_step_3_allows_for_headings_that_step_2_cannot_show(self):
         step = DOC.split("\n## 3. ", 1)[1].split("\n## ", 1)[0]
