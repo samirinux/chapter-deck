@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: deck-one-round-of-changes
+expected_outcome: |
+  Claude changes the deck spec as asked, re-renders it, says honestly what it could not do, and asks the reader again.
+context:
+  scaffold_script: place-files.sh

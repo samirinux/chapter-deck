@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: deck-second-round
+expected_outcome: |
+  Claude keeps the first round of changes, removes the slide the reader no longer needs, keeps every term defined once, shortens the example, re-renders and asks again.
+context:
+  scaffold_script: place-files.sh

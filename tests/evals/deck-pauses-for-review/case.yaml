@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: deck-pauses-for-review
+expected_outcome: |
+  After building the deck, Claude gives its path and asks the reader to review it, then stops and waits.
+context:
+  scaffold_script: place-files.sh

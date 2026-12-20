@@ -1,6 +1,7 @@
 """Tests for plugins/chapter-deck/skills/summarize-chapter/scripts/render_deck.py."""
 
 import copy
+import html
 import importlib.util
 import json
 import subprocess
@@ -186,6 +187,44 @@ class SampleFidelityTests(unittest.TestCase):
         for e in json.loads(SAMPLE.read_text())["appendix"]:
             if e.get("in_chapter"):
                 self.assertIn(e["in_chapter"], chapter, e["expression"])
+
+
+class EvalDeckFixtureTests(unittest.TestCase):
+    """The review evals start from decks left by earlier rounds: keep those decks valid."""
+
+    EVALS = Path(__file__).resolve().parent / "evals"
+
+    def decks(self):
+        return sorted(self.EVALS.glob("*/files/chapter-decks/*.deck.json"))
+
+    @staticmethod
+    def chapter_for(deck: Path) -> Path:
+        files = deck.parents[1]
+        return files / deck.name.replace(".deck.json", ".md")
+
+    def test_fixture_decks_exist(self):
+        self.assertGreaterEqual(len(self.decks()), 3)
+
+    def test_fixture_decks_have_no_errors_or_warnings(self):
+        for deck in self.decks():
+            _, report = rd.validate(json.loads(deck.read_text()))
+            self.assertEqual(report.errors, [], str(deck))
+            self.assertEqual(report.warnings, [], str(deck))
+
+    def test_fixture_quotes_are_verbatim(self):
+        for deck in self.decks():
+            chapter = " ".join(self.chapter_for(deck).read_text().split()).replace("*", "")
+            for e in json.loads(deck.read_text())["appendix"]:
+                if e.get("in_chapter"):
+                    self.assertIn(e["in_chapter"], chapter, f"{deck}: {e['expression']}")
+
+    def test_fixture_html_shows_every_concept_title(self):
+        for deck in self.decks():
+            html_file = deck.with_suffix("").with_suffix(".html")
+            self.assertTrue(html_file.exists(), str(html_file))
+            page = html_file.read_text()
+            for c in json.loads(deck.read_text())["concepts"]:
+                self.assertIn(html.escape(c["title"]), page, f"{html_file}: {c['title']}")
 
 
 class CliTests(unittest.TestCase):

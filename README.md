@@ -29,7 +29,7 @@ From a local checkout, use `/plugin marketplace add ./path/to/chapter-deck` inst
 ## Develop
 
 ```bash
-python3 -m unittest discover -s tests -v                # renderer, web-page and practice tests
+python3 -m unittest discover -s tests -v                # renderer, web-page, practice and eval-fixture tests
 claude plugin validate plugins/chapter-deck --strict   # manifest + skill checks
 claude plugin validate . --strict                      # marketplace checks
 ```
@@ -55,15 +55,23 @@ use the installed skill, which may be an older copy.
 | D, late text | `http://localhost:8765/late.html`, served with `python3 -m http.server 8765 --directory tests/pages`. The text comes in 10 `<article>` parts: the first after 3 seconds, the others as you scroll. | It reads all 10 parts. |
 | E, reader app | `https://futurepress.github.io/epub.js/examples/spreads.html`, chapter 1 | It stops and asks for a file or pasted text. It doesn't turn pages or read the frame in another way. |
 
-`tests/evals/` checks how Claude behaves with the `practice-chapter` skill, for example that it doesn't give
-away an answer. CI doesn't run these cases, because they make real, billed model calls. They are kept
+`tests/evals/` checks how Claude behaves with both skills, for example that `practice-chapter` doesn't give
+away an answer, and that `summarize-chapter` asks for a review and applies changes to the deck spec. Each
+case is one user turn, and any earlier state (such as a deck from a previous round) comes from the case's
+`files/` folder. CI doesn't run these cases, because they make real, billed model calls. They are kept
 outside the plugin so that it stays small, but `claude plugin eval` looks for them inside it. So run
-them on a temporary copy after a change to that skill:
+them on a temporary copy after a change to a skill:
 
 ```bash
 tmp=$(mktemp -d)
 cp -R plugins/chapter-deck "$tmp/" && cp -R tests/evals "$tmp/chapter-deck/evals"
 claude plugin eval "$tmp/chapter-deck" --scaffold --allow-tools Write Edit Bash
+```
+
+To run only the deck review cases, once and without the no-plugin baseline:
+
+```bash
+claude plugin eval "$tmp/chapter-deck" --scaffold --allow-tools Write Edit Bash --case 'deck-*' --runs 1 --ablation none --no-publish
 ```
 
 ## Icon
