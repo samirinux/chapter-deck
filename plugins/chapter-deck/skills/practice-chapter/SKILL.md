@@ -83,7 +83,8 @@ When they answer:
    - `missed`: the main idea is missing or wrong, or they don't know.
 
    Be honest. A generous grade gives back the false feeling of knowing that this skill exists to
-   remove. If they disagree and the text supports them, change your mind and fix the bank.
+   remove. If they disagree and the text supports them, change your mind, fix the bank, and correct the
+   saved grade (see step 2).
 2. Save the answer exactly as they wrote it, without the final "sure" or "not sure", which has its own flag. The quoted `'ANSWER'` keeps special characters safe:
 
    ```bash
@@ -93,6 +94,10 @@ When they answer:
    ```
 
    Add `--helped` if they used a hint or the book. Don't record a question they skip.
+
+   If the saved grade is wrong, for example they disagreed and were right, run the same command again
+   with the right grade and `--replace`. It replaces only the last saved answer of that problem, so do
+   this before you save another answer.
 3. Give short feedback: the grade, what was right, and what is missing or wrong.
    - After `got`, add the `evidence` quote if it adds something. Then ask the next problem.
    - After `partial` or `missed`, **don't give the answer yet**. Say which claims are wrong and what kind of

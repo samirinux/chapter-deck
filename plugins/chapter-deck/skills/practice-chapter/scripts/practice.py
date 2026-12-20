@@ -220,6 +220,15 @@ def apply_result(entry: dict, result: str, today: date) -> None:
     entry["due"] = (today + timedelta(days=days)).isoformat()
 
 
+def replay(attempts: list[dict]) -> dict:
+    """The entry that these answers lead to. The box before an answer isn't stored, so rebuild it."""
+    entry = {"box": 0, "due": "", "attempts": []}
+    for attempt in attempts:
+        apply_result(entry, attempt["result"], date.fromisoformat(attempt["date"]))
+        entry["attempts"].append(attempt)
+    return entry
+
+
 # ---------- commands ----------
 
 def cmd_check(args) -> int:
@@ -290,9 +299,16 @@ def cmd_record(args) -> int:
     if not said:
         raise PracticeError("send the reader's answer on standard input")
     result = "partial" if args.helped and args.result == "got" else args.result
-    entry = progress["problems"].setdefault(p["id"], {"box": 0, "due": args.today.isoformat(), "attempts": []})
-    apply_result(entry, result, args.today)
-    attempt = {"date": args.today.isoformat(), "result": result, "helped": args.helped, "said": said}
+    today = args.today
+    entry = progress["problems"].get(p["id"]) or replay([])
+    if args.replace:
+        if not entry["attempts"]:
+            raise PracticeError(f"no saved answer to replace for '{p['id']}'")
+        today = date.fromisoformat(entry["attempts"][-1]["date"])  # as if it was recorded then
+        entry = replay(entry["attempts"][:-1])
+    progress["problems"][p["id"]] = entry
+    apply_result(entry, result, today)
+    attempt = {"date": today.isoformat(), "result": result, "helped": args.helped, "said": said}
     if args.sure is not None:
         attempt["sure"] = args.sure
     entry["attempts"].append(attempt)
@@ -362,6 +378,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--helped", action="store_true", help="the reader used a hint or the book")
     r.add_argument("--sure", action="store_true", default=None, help="the reader said they were sure")
     r.add_argument("--unsure", dest="sure", action="store_false", help="the reader said they were not sure")
+    r.add_argument("--replace", action="store_true", help="replace the last saved answer, to correct a grade")
     s = command("status", cmd_status, "show progress by concept", "path")
     for c in (n, r, s):
         c.add_argument("--today", type=day, default=date.today(), help=argparse.SUPPRESS)
