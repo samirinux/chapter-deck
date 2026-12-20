@@ -1,7 +1,7 @@
 {
   "name": "chapter-deck",
-  "version": "0.3.1",
-  "description": "Summarise a book chapter's main concepts as a slide deck for non-native English readers, with a Jargon buster box on each slide and an appendix of phrasal verbs and idioms.",
+  "version": "0.4.0",
+  "description": "Summarise a book chapter's main concepts as a slide deck for non-native English readers, with a Jargon buster box on each slide and an appendix of phrasal verbs and idioms. Then practise the chapter: recall, explain and apply problems, graded against the text, with spaced review.",
   "author": {
     "name": "samirinux"
   },
@@ -16,6 +16,8 @@
     "esl",
     "learning",
     "jargon",
-    "idioms"
+    "idioms",
+    "active-recall",
+    "spaced-repetition"
   ]
 }
