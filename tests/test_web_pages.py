@@ -34,14 +34,14 @@ HERE = "https://book.example/toc.html"
 # way javascript_tool does: the value of the last expression is the result.
 HARNESS = """
 const vm = require('vm');
-const { snippet, links, base } = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const { snippet, links, base, body } = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 const assigned = [];
 const document = { links: links.map(l => {
   const u = new URL(l.href, base);
   return { innerText: l.text || '', title: l.title || '', rel: l.rel || '',
     href: u.href, host: u.host, pathname: u.pathname,
     getAttribute: name => (name === 'aria-label' && l.label) || null };
-}) };
+}), body: { textContent: body } };
 const location = { host: new URL(base).host, assign: url => assigned.push(url) };
 const result = vm.runInNewContext(snippet, { document, location }, { filename: 'snippet.js' });
 process.stdout.write(JSON.stringify({ result, assigned }));
@@ -55,6 +55,19 @@ def loaded_tools() -> set[str]:
     return {name.removeprefix(PREFIX) for name in select.group(1).split(",")}
 
 
+QUOTE_STEP = "## 4. Check the quotes"
+PLACEHOLDER = '["first quote", "second quote"]'
+
+
+def run_node(snippet: str, links=(), base: str = HERE, body: str = "") -> dict:
+    """Run `snippet` against a fake page with these links and this text."""
+    proc = subprocess.run(
+        ["node", "-e", HARNESS], capture_output=True, text=True, timeout=30,
+        input=json.dumps({"snippet": snippet, "links": list(links), "base": base, "body": body}))
+    assert proc.returncode == 0, proc.stderr
+    return json.loads(proc.stdout)
+
+
 def snippets(text: str = DOC) -> list[str]:
     return [code for lang, code in FENCE.findall(text) if lang == "js"]
 
@@ -63,6 +76,13 @@ def link_block() -> str:
     """The text from the link block's title to the next section."""
     assert LINK_BLOCK in DOC, f"no {LINK_BLOCK} block"
     return DOC.split(LINK_BLOCK, 1)[1].split("\n## ", 1)[0]
+
+
+def quote_snippet() -> str:
+    """The snippet in step 4."""
+    assert QUOTE_STEP in DOC, f"no {QUOTE_STEP} section"
+    [snippet] = snippets(DOC.split(QUOTE_STEP, 1)[1])
+    return snippet
 
 
 class ToolListTests(unittest.TestCase):
@@ -105,11 +125,7 @@ class LinkSnippetTests(unittest.TestCase):
             rf"^const {setting} = .*?;", lambda _: f"const {setting} = {value};",
             found[index], flags=re.M)
         self.assertEqual(changed, 1, f"the snippet has no `const {setting} = …;` line")
-        proc = subprocess.run(
-            ["node", "-e", HARNESS], capture_output=True, text=True, timeout=30,
-            input=json.dumps({"snippet": snippet, "links": links, "base": base}))
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        return json.loads(proc.stdout)
+        return run_node(snippet, links, base)
 
     def find_links(self, want: str, links: list[dict], base: str = HERE) -> list:
         return self.run_snippet(0, "want", want, links, base)["result"]
@@ -165,6 +181,34 @@ class LinkSnippetTests(unittest.TestCase):
     def test_names_the_other_host_it_did_not_open(self):
         links = [{"href": "https://other.example/a.html"}]
         self.assertIn("other.example", self.run_snippet(1, "n", "0", links, HERE)["result"])
+
+
+@unittest.skipUnless(shutil.which("node"), "needs Node.js")
+class QuoteCheckTests(unittest.TestCase):
+    def check(self, quotes: list[str], body: str) -> str:
+        """Run step 4's snippet with these quotes against a page with this text."""
+        snippet = quote_snippet()
+        self.assertIn(PLACEHOLDER, snippet)
+        return run_node(snippet.replace(PLACEHOLDER, json.dumps(quotes)), body=body)["result"]
+
+    def test_returns_the_positions_of_the_quotes_not_found(self):
+        result = self.check(["a cache", "not there", "a copy", "nor this"], "A cache keeps a copy.")
+        self.assertEqual(json.loads(result), [1, 3])
+
+    def test_ignores_case_spacing_and_curly_quote_marks(self):
+        result = self.check(["it's \"stale\" data"], "It’s  “stale”\ndata.")
+        self.assertEqual(json.loads(result), [])
+
+    def test_30_long_quotes_fit_in_one_result(self):
+        result = self.check([f"quote {i} " + "word " * 24 for i in range(30)], "")
+        self.assertLess(len(result), 1000)  # javascript_tool cuts a longer string
+        self.assertEqual(json.loads(result), list(range(30)))
+
+    def test_lists_from_3_pages_show_which_quotes_are_on_none(self):
+        quotes = [f"Sentence number {i}." for i in range(30)]
+        pages = [" ".join(quotes[i:i + 9]) for i in (0, 10, 20)]  # 9, 19 and 29 are on no page
+        missing = [set(json.loads(self.check(quotes, page))) for page in pages]
+        self.assertEqual(sorted(set.intersection(*missing)), [9, 19, 29])
 
 
 if __name__ == "__main__":
