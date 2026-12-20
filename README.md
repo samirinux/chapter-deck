@@ -6,7 +6,8 @@
 
 A Claude Code plugin marketplace with one plugin, [`chapter-deck`](plugins/chapter-deck/README.md).
 It summarises a book chapter's main concepts as a slide deck for non-native English readers, with
-**Jargon buster** side boxes and an appendix of phrasal verbs and idioms.
+**Jargon buster** side boxes and an appendix of phrasal verbs and idioms. It can also coach you through the
+chapter with problems to recall, explain and apply, and bring them back on later days.
 
 ## Install
 
@@ -28,7 +29,7 @@ From a local checkout, use `/plugin marketplace add ./path/to/chapter-deck` inst
 ## Develop
 
 ```bash
-python3 -m unittest discover -s tests -v                # renderer and web-page tests
+python3 -m unittest discover -s tests -v                # renderer, web-page and practice tests
 claude plugin validate plugins/chapter-deck --strict   # manifest + skill checks
 claude plugin validate . --strict                      # marketplace checks
 ```
@@ -53,6 +54,17 @@ use the installed skill, which may be an older copy.
 | C, other host and hidden address | A local contents page at `http://localhost:8765/`, served with `python3 -m http.server 8765`. One chapter links to `http://127.0.0.1:8765/…`, another to a same-host address with `?book=1&chapter=4`. | It asks before it opens the first, and opens the second. |
 | D, late text | `http://localhost:8765/late.html`, served with `python3 -m http.server 8765 --directory tests/pages`. The text comes in 10 `<article>` parts: the first after 3 seconds, the others as you scroll. | It reads all 10 parts. |
 | E, reader app | `https://futurepress.github.io/epub.js/examples/spreads.html`, chapter 1 | It stops and asks for a file or pasted text. It doesn't turn pages or read the frame in another way. |
+
+`tests/evals/` checks how Claude behaves with the `practice-chapter` skill, for example that it doesn't give
+away an answer. CI doesn't run these cases, because they make real, billed model calls. They are kept
+outside the plugin so that it stays small, but `claude plugin eval` looks for them inside it. So run
+them on a temporary copy after a change to that skill:
+
+```bash
+tmp=$(mktemp -d)
+cp -R plugins/chapter-deck "$tmp/" && cp -R tests/evals "$tmp/chapter-deck/evals"
+claude plugin eval "$tmp/chapter-deck" --scaffold --allow-tools Write Edit Bash
+```
 
 ## Icon
 

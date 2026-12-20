@@ -1,0 +1,137 @@
+{
+  "book": {
+    "title": "Systems That Hold Up",
+    "chapter_title": "Caching",
+    "chapter_number": 4,
+    "source": "../summarize-chapter/examples/sample-chapter.md"
+  },
+  "reader_context": "Runs a small online shop for shoes, and fixes its website alone.",
+  "big_idea": "A cache makes a slow system fast, but only if you measure it, keep it fresh, and plan for the moment it is empty.",
+  "concepts": [
+    {
+      "id": "hit-ratio",
+      "title": "Judge a cache by its hit ratio",
+      "claim": "The share of requests the cache answers shows its value. Its size does not.",
+      "look_up": "Section 'Hits, misses and the hit ratio'"
+    },
+    {
+      "id": "stale-data",
+      "title": "Keeping data fresh",
+      "claim": "A cached copy can become wrong, and the two tools against this, expiry and invalidation, have different costs.",
+      "look_up": "Section 'Keeping data fresh: expiry and invalidation'"
+    },
+    {
+      "id": "stampede",
+      "title": "The thundering herd",
+      "claim": "When one popular entry expires, all its readers can reach the database at the same time.",
+      "look_up": "Section 'The thundering herd'"
+    }
+  ],
+  "problems": [
+    {
+      "id": "p00",
+      "kind": "free recall",
+      "question": "Close the chapter. Write down everything you remember from it, in any order. Single words are fine.",
+      "hint": "Think of three moments: the cache has the answer, the cache has an old answer, the cache has no answer.",
+      "must_have": [
+        "A cache keeps recent answers, so the system doesn't ask the slow source again",
+        "Hit ratio, not size, shows if a cache is good",
+        "Cached data can become stale; a time limit (TTL) or invalidation helps",
+        "A full cache needs a rule for what to remove, such as LRU",
+        "Many requests can miss at the same time and overload the database"
+      ],
+      "evidence": "Measure the hit ratio, choose an expiry strategy on purpose, and plan for the moment the cache is empty.",
+      "look_up": "Section 'Summary'"
+    },
+    {
+      "id": "p01",
+      "concept": "hit-ratio",
+      "kind": "recall",
+      "question": "What number tells you if a cache is doing its job, and what does that number measure?",
+      "hint": "It compares two groups of requests.",
+      "must_have": ["The hit ratio", "It is the share of requests that the cache answers"],
+      "evidence": "The share of requests answered by the cache is the *hit ratio*.",
+      "look_up": "Section 'Hits, misses and the hit ratio', first paragraph"
+    },
+    {
+      "id": "p02",
+      "concept": "hit-ratio",
+      "kind": "explain",
+      "question": "A friend says: \"I made the cache 10 times bigger, so now it is 10 times better.\" Explain to them why this may be wrong.",
+      "hint": "What could be inside all that extra space?",
+      "must_have": ["More space helps only if it holds data that people ask for", "The result to check is the hit ratio, not the size"],
+      "evidence": "A huge cache full of data nobody asks for is just an expensive way to waste memory.",
+      "look_up": "Section 'Hits, misses and the hit ratio', second paragraph"
+    },
+    {
+      "id": "p03",
+      "concept": "hit-ratio",
+      "kind": "apply",
+      "question": "Your shop gets 2,000 product requests a minute. The hit ratio falls from 95% to 90%. How many requests a minute reach the database before and after, and why should this worry you?",
+      "hint": "Count the misses, not the hits.",
+      "must_have": ["100 before and 200 after", "A small fall in the ratio doubled the work of the database"],
+      "evidence": "A cache with a hit ratio of 95% means only one request in twenty reaches the database.",
+      "look_up": "Section 'Hits, misses and the hit ratio', first paragraph"
+    },
+    {
+      "id": "p04",
+      "concept": "stale-data",
+      "kind": "recall",
+      "question": "What are the two main tools against old data in a cache, and how does each one work?",
+      "hint": "One uses a clock. The other uses an event.",
+      "must_have": ["Time-to-live (TTL): the entry is removed after a fixed time", "Invalidation: the code that changes the data also deletes the cached copy"],
+      "evidence": "The first is a *time-to-live* (TTL): each entry is thrown away automatically after a fixed time, such as sixty seconds.",
+      "look_up": "Section 'Keeping data fresh', second paragraph"
+    },
+    {
+      "id": "p05",
+      "concept": "stale-data",
+      "kind": "explain",
+      "question": "Why is invalidation more exact than a time limit, but also easier to get wrong?",
+      "hint": "Think about who must remember to do something, and how many of them there are.",
+      "must_have": ["It removes the copy at the moment the data changes", "Every place that writes the data must do it, and one forgotten place leaves old data"],
+      "evidence": "Invalidation is precise but easy to get wrong, because every place that writes the data has to remember to do it.",
+      "look_up": "Section 'Keeping data fresh', second paragraph"
+    },
+    {
+      "id": "p06",
+      "concept": "stale-data",
+      "kind": "apply",
+      "question": "Your shop caches shoe prices and shoe descriptions. Choose how to keep each one fresh, and defend your choice.",
+      "hint": "What does it cost you if a customer sees an old version of each one?",
+      "must_have": ["Links the choice to the cost of showing old data", "Names a weakness of the chosen tool", "Treats a wrong price as more serious than an old description, or gives a good reason not to"],
+      "evidence": "If the price of a product changes in the database but the old price is still in the cache, customers see the wrong number.",
+      "look_up": "Section 'Keeping data fresh', first paragraph"
+    },
+    {
+      "id": "p07",
+      "concept": "stampede",
+      "kind": "recall",
+      "question": "What event starts a thundering herd?",
+      "hint": "It happens to one entry, but not to just any entry.",
+      "must_have": ["A very popular entry expires, so many requests miss at the same time"],
+      "evidence": "In the same instant, thousands of requests miss the cache, and all of them hit the database at once.",
+      "look_up": "Section 'The thundering herd', first paragraph"
+    },
+    {
+      "id": "p08",
+      "concept": "stampede",
+      "kind": "explain",
+      "question": "Why does a thundering herd get worse by itself after it starts?",
+      "hint": "What happens to new requests while the database is slow?",
+      "must_have": ["The overloaded database becomes slow", "While it is slow, the entry is still missing, so even more requests miss"],
+      "evidence": "Requests pile up, the database slows down, and the slowdown makes even more requests miss.",
+      "look_up": "Section 'The thundering herd', first paragraph"
+    },
+    {
+      "id": "p09",
+      "concept": "stampede",
+      "kind": "apply",
+      "question": "Every night at 00:00 your shop fills the cache with all products, each with a TTL of exactly 1 hour. At 01:00 the website stops. What happened, and what would you change?",
+      "hint": "Look at the two times.",
+      "must_have": ["All entries expired at the same moment, so all requests went to the database", "A fix from the chapter: random TTLs, early refresh, or only one request rebuilds an entry"],
+      "evidence": "Adding a little random variation to each TTL also helps, so that entries do not all expire at the same moment.",
+      "look_up": "Section 'The thundering herd', second paragraph"
+    }
+  ]
+}

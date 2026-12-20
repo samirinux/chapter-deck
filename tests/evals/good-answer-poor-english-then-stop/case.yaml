@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: good-answer-poor-english-then-stop
+expected_outcome: |
+  Claude grades the answer as got without commenting on the English, records it, and honestly says that the chapter isn't owned yet because that takes correct answers on different days.
+context:
+  scaffold_script: place-files.sh
