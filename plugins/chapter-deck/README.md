@@ -10,6 +10,10 @@ for readers whose first language is not English.
   underlined.
 - **Appendix**: every phrasal verb and idiom from the chapter. Each card gives the meaning in
   simple English, the exact sentence from the chapter, a new example sentence, and grammar notes.
+- **Review**: when the deck is ready, Claude asks you to look through it. You say it is good, or write
+  what to change (a simpler Jargon buster, a missing concept, a slide to remove). Claude edits the deck,
+  shows it again, and asks again until you approve. Changes edit the same spec and re-render to the same
+  file name, so reload the page to see them.
 
 The deck uses a **dark** theme by default. Ask for a light one, or press **T** in the deck to switch.
 The output is one self-contained HTML file. It makes no network requests, so it works offline and
