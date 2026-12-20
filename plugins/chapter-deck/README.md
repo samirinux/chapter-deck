@@ -16,6 +16,15 @@ The output is one self-contained HTML file. It makes no network requests, so it 
 can be emailed or shared as it is. Use ← → to move between slides, and press **P** to print or save
 as PDF (one slide per page).
 
+The plugin also has a second skill, **practice-chapter**, for keeping what you read. It treats the
+chapter as a problem bank and a reference manual:
+
+- **One problem at a time**, with the book closed: recall the idea, explain it, then apply it to a new
+  situation.
+- **Honest grading** against the chapter's own words. Your English is never graded. After a wrong
+  answer, Claude sends you to the exact passage to read again, then you try once more.
+- **Spaced review**: problems come back after 1, 3, 7, 16, 35 and 90 days, and sooner when you miss one.
+
 ## Install
 
 ```
@@ -57,6 +66,18 @@ Claude reads URLs in your own Chrome browser through the
 signed in to, if the page holds the chapter as text, but no signed-in site has been tested yet. Many
 reader apps keep the book in a frame or show one screen at a time. Claude can't read those, so it
 stops and asks you for a file or pasted text. For a PDF link, save the file first and give its path.
+
+To practise a chapter, and to come back on a later day:
+
+```
+/chapter-deck:practice-chapter path/to/book.pdf 4
+/chapter-deck:practice-chapter review
+/chapter-deck:practice-chapter status
+```
+
+Claude saves the problems and your results in `chapter-practice/` in the current directory, so start later
+sessions from the same place. The `.bank.json` file holds the answers: don't open it before you
+practise.
 
 ## How it works
 
