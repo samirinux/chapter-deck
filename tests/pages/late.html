@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- For check D in the README: the chapter arrives late, and in parts as you scroll. -->
+<meta charset="utf-8">
+<title>Caches</title>
+<style>article { min-height: 120vh }</style>
+<h1>Chapter 4: Caches</h1>
+<main>Loading…</main>
+<script>
+const main = document.querySelector('main');
+let n = 0;
+const add = () => {
+  if (n === 10) return;
+  n++;
+  const text = `Part ${n} explains one idea with plain words and a small story. `.repeat(6);
+  main.insertAdjacentHTML('beforeend',
+    `<article><h2>Part ${n}</h2>${`<p>${text}</p>`.repeat(8)}</article>`);
+};
+setTimeout(() => {
+  main.textContent = '';
+  add();
+  addEventListener('scroll', () => {
+    if (innerHeight + scrollY > document.documentElement.scrollHeight - 300) setTimeout(add, 300);
+  });
+}, 3000);
+</script>
