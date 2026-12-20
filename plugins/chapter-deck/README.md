@@ -22,7 +22,8 @@ chapter as a problem bank and a reference manual:
 - **One problem at a time**, with the book closed: recall the idea, explain it, then apply it to a new
   situation.
 - **Honest grading** against the chapter's own words. Your English is never graded. After a wrong
-  answer, Claude sends you to the exact passage to read again, then you try once more.
+  answer, Claude sends you to the exact passage to read again, then you try once more. If you think a
+  grade is wrong, say so: when the text supports you, Claude corrects it.
 - **Spaced review**: problems come back after 1, 3, 7, 16, 35 and 90 days, and sooner when you miss one.
 
 ## Install
