@@ -308,10 +308,12 @@ def cmd_status(args) -> int:
     for path in find_banks(args.path):
         bank, progress = load(path)
         boxes = {pid: entry["box"] for pid, entry in progress["problems"].items()}
+        # A planned problem (first_due) counts only once it has been asked.
+        counted = [p for p in bank["problems"] if p["id"] in boxes or "first_due" not in p]
         rows, owned = [], 0
         for concept in bank["concepts"]:
-            levels = {k: min(boxes.get(p["id"], -1) for p in bank["problems"]
-                             if p.get("concept") == concept["id"] and p["kind"] == k) for k in KINDS}
+            levels = {k: min((boxes.get(p["id"], -1) for p in counted
+                              if p.get("concept") == concept["id"] and p["kind"] == k), default=-1) for k in KINDS}
             done = min(levels.values()) >= OWNED_BOX
             owned += done
             marks = ["new" if v < 0 else "again" if v == 0 else "once" if v < OWNED_BOX else "solid"
