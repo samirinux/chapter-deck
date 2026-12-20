@@ -105,6 +105,21 @@ class CheckTests(unittest.TestCase):
         b["problems"][1]["first_due"] = "soon"
         self.assertIn("first_due", self.errors(b))
 
+    def test_duplicate_concept_id(self):
+        b = bank()
+        b["concepts"].append(dict(b["concepts"][0]))
+        self.assertIn("concept id 'c1' is used twice", self.errors(b))
+
+    def test_too_many_concepts_is_a_warning(self):
+        self.assertIn("8 concepts", "\n".join(pr.check(bank(8))[1]))
+
+    def test_too_many_must_have_points_is_a_warning_except_for_free_recall(self):
+        b = bank()
+        for p in b["problems"][:2]:
+            p["must_have"] = ["a", "b", "c", "d", "e"]
+        warnings = pr.check(b)[1]
+        self.assertEqual([w.split("must_have")[0] for w in warnings], ["problems[1]."])
+
     def test_sample_bank_is_clean_and_quotes_the_sample_chapter(self):
         self.assertEqual(pr.check(json.loads(SAMPLE.read_text("utf-8")), CHAPTER.read_text("utf-8")), ([], []))
 
@@ -322,6 +337,70 @@ class CliTests(unittest.TestCase):
         self.progress().write_text(json.dumps({"problems": {"p11": entry}}), "utf-8")
         self.record("p11", "got", "2026-01-12", "--helped", "--replace")
         self.assertEqual(self.schedule("p11"), (2, "2026-01-13"))
+
+    def test_check_command_says_whether_evidence_was_checked(self):
+        source = self.dir / "c.md"
+        source.write_text("Reads go to the cache.", "utf-8")
+        self.assertIn("evidence NOT checked", self.run_cli("check", self.bank))
+        self.assertIn("evidence checked against", self.run_cli("check", self.bank, "--source", source))
+
+    def test_check_command_fails_on_errors_and_prints_warnings(self):
+        b = bank(8)
+        b["problems"].pop()
+        self.save(b)
+        out = self.run_cli("check", self.bank, code=1)
+        self.assertIn("error: concept 'c8' has no apply problem", out)
+        self.assertIn("warning: 8 concepts", out)
+        self.assertNotIn("ok:", out)
+
+    def test_check_command_needs_a_readable_source(self):
+        out = self.run_cli("check", self.bank, "--source", self.dir / "no.md", code=1)
+        self.assertIn("as text", out)
+
+    def test_missing_bank_fails_clearly(self):
+        self.assertIn("can't read", self.run_cli("status", self.dir / "no.bank.json", code=1))
+
+    def test_bank_with_errors_is_not_used(self):
+        self.save({})
+        self.assertIn("run 'check' on it", self.run_cli("next", self.bank, code=1))
+
+    def test_progress_file_of_the_wrong_shape_is_refused(self):
+        self.progress().write_text("[]", "utf-8")
+        self.assertIn("is not a progress file", self.run_cli("status", self.bank, code=1))
+
+    def test_next_can_be_limited_to_one_concept(self):
+        self.save(bank(2))
+        out = self.run_cli("next", self.bank, "--concept", "c2")
+        self.assertIn("3 due", out)
+        self.assertNotIn("Question p11", out)
+
+    def test_answer_shows_the_last_two_attempts(self):
+        for n in (1, 2, 3):
+            self.record("p11", "partial", f"2026-01-0{n}", said=f"try {n}")
+        out = self.run_cli("answer", self.bank, "p11")
+        self.assertNotIn("try 1", out)
+        self.assertIn("Earlier, 2026-01-02, partial: try 2", out)
+        self.assertIn("try 3", out)
+
+    def test_bad_date_and_limit_are_refused(self):
+        for flag, value in (("--today", "soon"), ("--limit", "0")):
+            with self.subTest(flag=flag):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+                    pr.main(["next", str(self.bank), flag, value])
+                self.assertIn(f"argument {flag}", err.getvalue())
+
+    def test_answers_are_utf8_whatever_the_console_encoding(self):
+        raw = io.BytesIO("na\u00efve".encode("utf-8"))
+        out = io.TextIOWrapper(io.BytesIO(), encoding="ascii")
+        old = sys.stdin
+        sys.stdin = io.TextIOWrapper(raw, encoding="ascii")
+        try:
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(pr.main(["record", str(self.bank), "p11", "got"]), 0)
+        finally:
+            sys.stdin = old
+        self.assertEqual(self.entry("p11")["attempts"][0]["said"], "na\u00efve")
 
     def test_empty_directory(self):
         with tempfile.TemporaryDirectory() as empty:
