@@ -26,7 +26,7 @@ more than one.
 | EPUB | `unzip -o book.epub -d <scratch dir>`, find the chapter's XHTML via `OEBPS/*.opf` / `toc.ncx` / `nav.xhtml`, then read it. |
 | `.md`, `.txt`, `.html` | Read directly. Find the chapter heading with Grep. |
 | `.docx` | `unzip -p file.docx word/document.xml` and strip tags, or use a docx skill if one is available. |
-| URL (`http://` or `https://`) | Read the page with the Claude in Chrome extension. Follow [references/web-pages.md](references/web-pages.md): it covers long pages, whole books on one page, contents pages, chapters split over several pages, sign-in pages and PDFs. |
+| URL (`http://` or `https://`) | Read the page with the Claude in Chrome extension. Follow [references/web-pages.md](references/web-pages.md): it covers long pages, pages that load late, whole books on one page, contents pages, chapters split over several pages, sign-in pages, reader apps and PDFs. |
 | Pasted text | Use it as given. |
 
 If the user names a book but gives no text, say that the deck needs the chapter text. Without it,

@@ -53,8 +53,10 @@ Supported input: PDF, EPUB, Markdown, plain text, HTML, Word (`.docx`), a web pa
 text.
 
 Claude reads URLs in your own Chrome browser through the
-[Claude in Chrome](https://code.claude.com/docs/en/chrome) extension, so it can also read books you
-are signed in to. For a PDF link, save the file first and give its path.
+[Claude in Chrome](https://code.claude.com/docs/en/chrome) extension. This can include books you are
+signed in to, if the page holds the chapter as text, but no signed-in site has been tested yet. Many
+reader apps keep the book in a frame or show one screen at a time. Claude can't read those, so it
+stops and asks you for a file or pasted text. For a PDF link, save the file first and give its path.
 
 ## How it works
 
