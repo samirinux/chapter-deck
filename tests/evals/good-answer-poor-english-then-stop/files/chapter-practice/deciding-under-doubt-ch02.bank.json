@@ -1,0 +1,162 @@
+{
+  "book": {
+    "title": "Deciding Under Doubt",
+    "chapter_title": "Start From the Base Rate",
+    "chapter_number": 2,
+    "source": "deciding-under-doubt-ch02.md"
+  },
+  "reader_context": "Manages a small team that builds kitchens.",
+  "big_idea": "Start a judgment from what usually happens in similar cases, and move away only for strong evidence.",
+  "concepts": [
+    {
+      "id": "outside-view",
+      "title": "Outside view first",
+      "claim": "Begin with what happened to similar cases, then adjust for this case.",
+      "look_up": "Section 'Outside first, inside second'"
+    },
+    {
+      "id": "reference-class",
+      "title": "Choosing the group",
+      "claim": "A good group is similar enough to matter and large enough to count.",
+      "look_up": "Section 'Choosing the group'"
+    },
+    {
+      "id": "evidence",
+      "title": "Evidence that separates",
+      "claim": "Evidence should move you only if success and failure would not both show it.",
+      "look_up": "Section 'How far to move'"
+    }
+  ],
+  "problems": [
+    {
+      "id": "p00",
+      "kind": "free recall",
+      "question": "Close the book. Write down everything you remember from the chapter.",
+      "hint": "Think of Mara and her friend's question.",
+      "must_have": [
+        "Start from the base rate of similar cases",
+        "Outside view before inside view",
+        "Choose a sensible reference class",
+        "Move only for evidence that separates success from failure",
+        "Write predictions down and check them"
+      ],
+      "evidence": "Find the group, find its number, and start there.",
+      "look_up": "Section 'Summary'"
+    },
+    {
+      "id": "p04",
+      "concept": "outside-view",
+      "kind": "recall",
+      "question": "What is the difference between the inside view and the outside view?",
+      "hint": "Each one starts from a different place.",
+      "must_have": [
+        "The inside view starts from the details of this case",
+        "The outside view starts from the group it belongs to"
+      ],
+      "evidence": "The *outside view* starts from the group the case belongs to",
+      "look_up": "Section 'Outside first, inside second', first paragraph"
+    },
+    {
+      "id": "p05",
+      "concept": "outside-view",
+      "kind": "explain",
+      "question": "Why should you begin with the outside view and not with the details of your case?",
+      "hint": "What happens to a first guess after you make it?",
+      "must_have": [
+        "A guess that starts from details is far from the base rate",
+        "People don't move far enough from a first guess"
+      ],
+      "evidence": "people rarely move far enough away from a first guess",
+      "look_up": "Section 'Outside first, inside second', second paragraph"
+    },
+    {
+      "id": "p06",
+      "concept": "outside-view",
+      "kind": "apply",
+      "question": "A colleague says your new kitchen project will take 6 weeks, because the plan is very detailed. How do you check this number?",
+      "hint": "What could you count?",
+      "must_have": [
+        "Looks at how long similar past projects took, and starts from there",
+        "Adjusts only for something truly different about this project"
+      ],
+      "evidence": "Begin with the outside view, then adjust for what is truly different about your case.",
+      "look_up": "Section 'Outside first, inside second', second paragraph"
+    },
+    {
+      "id": "p07",
+      "concept": "reference-class",
+      "kind": "recall",
+      "question": "What two qualities does a good reference class have?",
+      "hint": "One is about fit, one is about size.",
+      "must_have": [
+        "Similar enough to be relevant",
+        "Large enough to give a stable number"
+      ],
+      "evidence": "A good reference class is similar enough to be relevant and large enough to give a stable number.",
+      "look_up": "Section 'Choosing the group', first paragraph"
+    },
+    {
+      "id": "p08",
+      "concept": "reference-class",
+      "kind": "explain",
+      "question": "Two sensible groups give very different numbers. Why should you report both?",
+      "hint": "What does the difference itself tell you?",
+      "must_have": [
+        "The gap shows how unsure you should be",
+        "Choosing one can hide that you picked the answer you wanted"
+      ],
+      "evidence": "The gap between them is an honest measure of how unsure you should be.",
+      "look_up": "Section 'Choosing the group', second paragraph"
+    },
+    {
+      "id": "p09",
+      "concept": "reference-class",
+      "kind": "apply",
+      "question": "You want to estimate the cost of a kitchen for a boat. You have built 60 house kitchens and 1 boat kitchen. Which group do you use, and what do you tell the client?",
+      "hint": "Test each group for both qualities.",
+      "must_have": [
+        "Sees that one group is large but less similar, the other similar but too small",
+        "Gives a number with honest uncertainty"
+      ],
+      "evidence": "\"All businesses\" is too wide, because a restaurant is not a bank.",
+      "look_up": "Section 'Choosing the group'"
+    },
+    {
+      "id": "p10",
+      "concept": "evidence",
+      "kind": "recall",
+      "question": "What question tells you how strong a piece of evidence is?",
+      "hint": "It compares two futures.",
+      "must_have": [
+        "How much more often would I see this if it succeeds than if it fails?"
+      ],
+      "evidence": "how much more often would I see this evidence if the plan were going to succeed than if it were going to fail?",
+      "look_up": "Section 'How far to move', first paragraph"
+    },
+    {
+      "id": "p11",
+      "concept": "evidence",
+      "kind": "explain",
+      "question": "Why does the owner's belief in the food tell us almost nothing?",
+      "hint": "Who else believes this?",
+      "must_have": [
+        "Owners who fail believe it too"
+      ],
+      "evidence": "Nearly every owner, successful or not, believes the food is excellent.",
+      "look_up": "Section 'How far to move', first paragraph"
+    },
+    {
+      "id": "p12",
+      "concept": "evidence",
+      "kind": "apply",
+      "question": "You are hiring a fitter. One has a friendly interview, one brings photos and phone numbers of 12 past clients. Which fact should move you more, and why?",
+      "hint": "Would a poor fitter have it too?",
+      "must_have": [
+        "The client contacts, because poor fitters rarely offer them",
+        "A friendly interview appears with good and poor fitters"
+      ],
+      "evidence": "Evidence that you would see in both cases should not move you at all",
+      "look_up": "Section 'How far to move', second paragraph"
+    }
+  ]
+}
