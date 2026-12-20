@@ -114,10 +114,12 @@ tested. Say how many of the main ideas they found, correct anything wrong, and c
 Stop when the problems are done or the reader wants to stop. If they stop with an answer, grade and save
 it first, but don't ask another problem.
 
-1. Run `status` for the bank and show its table. A concept is **owned** when all three kinds were solved
-   without help on at least two different days. So nothing is owned on the first day. Say this before
-   they are disappointed. Explain the table's words if they appear: `new` is not asked yet, `again` was missed or needed help,
-   `once` is solved on one day, `solid` is solved on two or more.
+1. Run `status` for the bank and show its table. A concept is **owned** when all its problems, of all
+   three kinds, were solved without help on at least two different days. So nothing is owned on the first
+   day. Say this before they are disappointed. A planned "real use" problem counts only after you ask it.
+   Then its concept isn't owned until that problem, too, is solved on two days. Explain the table's words
+   if they appear: `new` is not asked yet, `again` was missed or needed help, `once` is solved on one day,
+   `solid` is solved on two or more.
 2. Name the one weakest point and its `look_up` place: a problem they felt sure about and missed, then
    any other miss, then the first concept that is still new.
 3. Ask for **one small real use** of an idea before the next session, at work or at home. Let

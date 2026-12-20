@@ -38,7 +38,7 @@ Put the concepts in the order to practise them. New problems come two concepts a
 | `must_have` | 1–4 short ideas that a correct answer contains. For `free recall`, the chapter's main ideas. For `apply`, describe what good reasoning contains, so that different solutions can pass. |
 | `evidence` | A **verbatim** extract, max about 40 words, that supports the key. **error** if it isn't in `--source` |
 | `look_up` | The smallest place that repairs a wrong answer: page and paragraph, or section and paragraph. |
-| `first_due` | Optional, `YYYY-MM-DD`. Hides a new problem until that day. |
+| `first_due` | Optional, `YYYY-MM-DD`. Hides a new problem until that day. `status` counts it only after it has been asked. |
 
 ## Good and weak questions
 
