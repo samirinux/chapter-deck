@@ -105,6 +105,21 @@ class CheckTests(unittest.TestCase):
         b["problems"][1]["first_due"] = "soon"
         self.assertIn("first_due", self.errors(b))
 
+    def test_duplicate_concept_id(self):
+        b = bank()
+        b["concepts"].append(dict(b["concepts"][0]))
+        self.assertIn("concept id 'c1' is used twice", self.errors(b))
+
+    def test_too_many_concepts_is_a_warning(self):
+        self.assertIn("8 concepts", "\n".join(pr.check(bank(8))[1]))
+
+    def test_too_many_must_have_points_is_a_warning_except_for_free_recall(self):
+        b = bank()
+        for p in b["problems"][:2]:
+            p["must_have"] = ["a", "b", "c", "d", "e"]
+        warnings = pr.check(b)[1]
+        self.assertEqual([w.split("must_have")[0] for w in warnings], ["problems[1]."])
+
     def test_sample_bank_is_clean_and_quotes_the_sample_chapter(self):
         self.assertEqual(pr.check(json.loads(SAMPLE.read_text("utf-8")), CHAPTER.read_text("utf-8")), ([], []))
 
@@ -235,6 +250,157 @@ class CliTests(unittest.TestCase):
 
     def record_fails(self):
         return self.run_cli("record", self.bank, "p11", "got", stdin="x", code=1)
+
+    def progress(self):
+        return self.dir / "b-ch01.progress.json"
+
+    def schedule(self, pid):
+        return self.entry(pid)["box"], self.entry(pid)["due"]
+
+    def climb(self, *pids):
+        """Three right answers: box 3, next review on 2026-01-12."""
+        for day in ("2026-01-01", "2026-01-02", "2026-01-05"):
+            for pid in pids:
+                self.record(pid, "got", day)
+
+    def test_second_try_on_the_same_day_never_moves_the_box_back_again(self):
+        for first, second, box in (("partial", "got", 2), ("partial", "partial", 2),
+                                   ("partial", "missed", 2), ("missed", "got", 0)):
+            with self.subTest(first=first, second=second):
+                self.progress().unlink(missing_ok=True)
+                self.climb("p11")
+                self.record("p11", first, "2026-01-12")
+                self.record("p11", second, "2026-01-12", "--helped")
+                self.assertEqual(self.schedule("p11"), (box, "2026-01-13"))
+
+    def test_partial_on_a_later_day_moves_back_again(self):
+        self.climb("p11")
+        self.record("p11", "partial", "2026-01-12")
+        self.record("p11", "partial", "2026-01-13")
+        self.assertEqual(self.schedule("p11"), (1, "2026-01-14"))
+
+    def test_miss_after_a_right_answer_on_the_same_day_still_counts(self):
+        self.climb("p11")
+        self.record("p11", "got", "2026-01-12")
+        self.record("p11", "missed", "2026-01-12")
+        self.assertEqual(self.schedule("p11"), (0, "2026-01-13"))
+
+    def test_planned_problem_does_not_count_until_asked(self):
+        for day in ("2026-01-01", "2026-01-02"):
+            for pid in ("p11", "p12", "p13"):
+                self.record(pid, "got", day)
+        b = bank()
+        b["problems"].append({**problem("p14", "apply", "c1"), "first_due": "2026-01-09"})
+        self.save(b)
+        for day in ("2026-01-02", "2026-01-09"):  # before it opens, and once it is due
+            self.assertIn("| solid | solid | solid | yes |", self.run_cli("status", self.bank, "--today", day))
+        self.record("p14", "got", "2026-01-09")
+        self.assertIn("| solid | solid | once | no |", self.run_cli("status", self.bank, "--today", "2026-01-09"))
+
+    def test_kind_with_only_a_planned_problem_shows_new(self):
+        b = bank()
+        b["problems"][3]["first_due"] = "2026-02-01"
+        self.save(b)
+        self.assertIn("| new | new | new | no |", self.run_cli("status", self.bank))
+
+    def test_replace_leaves_the_same_schedule_as_the_right_grade_first(self):
+        self.climb("p11", "p12")
+        self.record("p11", "missed", "2026-01-12")
+        self.record("p11", "got", "2026-01-12", "--replace")
+        self.record("p12", "got", "2026-01-12")
+        self.assertEqual(self.schedule("p11"), self.schedule("p12"))
+        self.assertEqual(self.entry("p11")["attempts"], self.entry("p12")["attempts"])
+
+    def test_replace_counts_from_the_day_of_the_replaced_answer(self):
+        self.record("p11", "missed", "2026-01-01")
+        self.record("p11", "got", "2026-01-03", "--replace")
+        self.assertEqual(self.schedule("p11"), (1, "2026-01-02"))
+        self.assertEqual([a["date"] for a in self.entry("p11")["attempts"]], ["2026-01-01"])
+
+    def test_replace_changes_only_the_last_answer(self):
+        self.record("p11", "partial", "2026-01-01", said="first")
+        self.record("p11", "missed", "2026-01-01", "--helped", said="second")
+        self.record("p11", "got", "2026-01-01", "--helped", "--replace", said="second")
+        self.assertEqual([(a["said"], a["result"]) for a in self.entry("p11")["attempts"]],
+                         [("first", "partial"), ("second", "partial")])
+
+    def test_replace_needs_a_saved_answer(self):
+        out = self.run_cli("record", self.bank, "p11", "got", "--replace", stdin="x", code=1)
+        self.assertIn("no saved answer", out)
+        self.assertFalse(self.progress().exists())
+
+    def test_replace_works_on_a_progress_file_from_0_4_0(self):
+        # 0.4.0 took two steps back for a partial answer plus its second try: box 3 ended on 1.
+        answers = (("01", "got"), ("02", "got"), ("05", "got"), ("12", "partial"), ("12", "partial"))
+        attempts = [{"date": f"2026-01-{d}", "result": r, "helped": False, "said": "s"} for d, r in answers]
+        entry = {"box": 1, "due": "2026-01-13", "attempts": attempts}
+        self.progress().write_text(json.dumps({"problems": {"p11": entry}}), "utf-8")
+        self.record("p11", "got", "2026-01-12", "--helped", "--replace")
+        self.assertEqual(self.schedule("p11"), (2, "2026-01-13"))
+
+    def test_check_command_says_whether_evidence_was_checked(self):
+        source = self.dir / "c.md"
+        source.write_text("Reads go to the cache.", "utf-8")
+        self.assertIn("evidence NOT checked", self.run_cli("check", self.bank))
+        self.assertIn("evidence checked against", self.run_cli("check", self.bank, "--source", source))
+
+    def test_check_command_fails_on_errors_and_prints_warnings(self):
+        b = bank(8)
+        b["problems"].pop()
+        self.save(b)
+        out = self.run_cli("check", self.bank, code=1)
+        self.assertIn("error: concept 'c8' has no apply problem", out)
+        self.assertIn("warning: 8 concepts", out)
+        self.assertNotIn("ok:", out)
+
+    def test_check_command_needs_a_readable_source(self):
+        out = self.run_cli("check", self.bank, "--source", self.dir / "no.md", code=1)
+        self.assertIn("as text", out)
+
+    def test_missing_bank_fails_clearly(self):
+        self.assertIn("can't read", self.run_cli("status", self.dir / "no.bank.json", code=1))
+
+    def test_bank_with_errors_is_not_used(self):
+        self.save({})
+        self.assertIn("run 'check' on it", self.run_cli("next", self.bank, code=1))
+
+    def test_progress_file_of_the_wrong_shape_is_refused(self):
+        self.progress().write_text("[]", "utf-8")
+        self.assertIn("is not a progress file", self.run_cli("status", self.bank, code=1))
+
+    def test_next_can_be_limited_to_one_concept(self):
+        self.save(bank(2))
+        out = self.run_cli("next", self.bank, "--concept", "c2")
+        self.assertIn("3 due", out)
+        self.assertNotIn("Question p11", out)
+
+    def test_answer_shows_the_last_two_attempts(self):
+        for n in (1, 2, 3):
+            self.record("p11", "partial", f"2026-01-0{n}", said=f"try {n}")
+        out = self.run_cli("answer", self.bank, "p11")
+        self.assertNotIn("try 1", out)
+        self.assertIn("Earlier, 2026-01-02, partial: try 2", out)
+        self.assertIn("try 3", out)
+
+    def test_bad_date_and_limit_are_refused(self):
+        for flag, value in (("--today", "soon"), ("--limit", "0")):
+            with self.subTest(flag=flag):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+                    pr.main(["next", str(self.bank), flag, value])
+                self.assertIn(f"argument {flag}", err.getvalue())
+
+    def test_answers_are_utf8_whatever_the_console_encoding(self):
+        raw = io.BytesIO("na\u00efve".encode("utf-8"))
+        out = io.TextIOWrapper(io.BytesIO(), encoding="ascii")
+        old = sys.stdin
+        sys.stdin = io.TextIOWrapper(raw, encoding="ascii")
+        try:
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(pr.main(["record", str(self.bank), "p11", "got"]), 0)
+        finally:
+            sys.stdin = old
+        self.assertEqual(self.entry("p11")["attempts"][0]["said"], "na\u00efve")
 
     def test_empty_directory(self):
         with tempfile.TemporaryDirectory() as empty:

@@ -38,7 +38,7 @@ Put the concepts in the order to practise them. New problems come two concepts a
 | `must_have` | 1–4 short ideas that a correct answer contains. For `free recall`, the chapter's main ideas. For `apply`, describe what good reasoning contains, so that different solutions can pass. |
 | `evidence` | A **verbatim** extract, max about 40 words, that supports the key. **error** if it isn't in `--source` |
 | `look_up` | The smallest place that repairs a wrong answer: page and paragraph, or section and paragraph. |
-| `first_due` | Optional, `YYYY-MM-DD`. Hides a new problem until that day. |
+| `first_due` | Optional, `YYYY-MM-DD`. Hides a new problem until that day. `status` counts it only after it has been asked. |
 
 ## Good and weak questions
 
@@ -55,5 +55,6 @@ One question must not answer another one: the reader sees them in the same sessi
 
 The script sets them. An unaided correct answer moves the next review further away: 1, 3, 7, 16,
 35, then 90 days. `partial` goes one step back and returns the next day. `missed` starts again from
-the beginning. A correct second try on the same day is saved, but doesn't move the date, because
-it shows short-term memory only.
+the beginning. A second try on the same day is saved, but doesn't move the date: a correct one shows
+short-term memory only, and a wrong one doesn't move the problem back twice. `record --replace`
+replaces the last saved answer, to correct a wrong grade, and works out the date again.

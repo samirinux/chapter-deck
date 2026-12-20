@@ -83,7 +83,8 @@ When they answer:
    - `missed`: the main idea is missing or wrong, or they don't know.
 
    Be honest. A generous grade gives back the false feeling of knowing that this skill exists to
-   remove. If they disagree and the text supports them, change your mind and fix the bank.
+   remove. If they disagree and the text supports them, change your mind, fix the bank, and correct the
+   saved grade (see step 2).
 2. Save the answer exactly as they wrote it, without the final "sure" or "not sure", which has its own flag. The quoted `'ANSWER'` keeps special characters safe:
 
    ```bash
@@ -93,6 +94,10 @@ When they answer:
    ```
 
    Add `--helped` if they used a hint or the book. Don't record a question they skip.
+
+   If the saved grade is wrong, for example they disagreed and were right, run the same command again
+   with the right grade and `--replace`. It replaces only the last saved answer of that problem, so do
+   this before you save another answer.
 3. Give short feedback: the grade, what was right, and what is missing or wrong.
    - After `got`, add the `evidence` quote if it adds something. Then ask the next problem.
    - After `partial` or `missed`, **don't give the answer yet**. Say which claims are wrong and what kind of
@@ -114,10 +119,12 @@ tested. Say how many of the main ideas they found, correct anything wrong, and c
 Stop when the problems are done or the reader wants to stop. If they stop with an answer, grade and save
 it first, but don't ask another problem.
 
-1. Run `status` for the bank and show its table. A concept is **owned** when all three kinds were solved
-   without help on at least two different days. So nothing is owned on the first day. Say this before
-   they are disappointed. Explain the table's words if they appear: `new` is not asked yet, `again` was missed or needed help,
-   `once` is solved on one day, `solid` is solved on two or more.
+1. Run `status` for the bank and show its table. A concept is **owned** when all its problems, of all
+   three kinds, were solved without help on at least two different days. So nothing is owned on the first
+   day. Say this before they are disappointed. A planned "real use" problem counts only after you ask it.
+   Then its concept isn't owned until that problem, too, is solved on two days. Explain the table's words
+   if they appear: `new` is not asked yet, `again` was missed or needed help, `once` is solved on one day,
+   `solid` is solved on two or more.
 2. Name the one weakest point and its `look_up` place: a problem they felt sure about and missed, then
    any other miss, then the first concept that is still new.
 3. Ask for **one small real use** of an idea before the next session, at work or at home. Let
