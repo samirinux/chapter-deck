@@ -37,7 +37,7 @@ CI (`.github/workflows/ci.yml`) runs the same commands on every push: the tests 
 3.13, and both validations with `--strict` using the latest Claude Code CLI.
 
 `tests/test_web_pages.py` checks `references/web-pages.md`, the instructions for reading a chapter from
-a URL: the Chrome tools it loads, and the JavaScript that finds and opens links. The JavaScript runs in
+a URL: the Chrome tools it loads, and the JavaScript that finds and opens links and checks quotes. The JavaScript runs in
 Node.js against a fake page; without `node` on `PATH`, those tests are skipped.
 
 CI has no browser, so after a change to `web-pages.md`, also run these checks by hand with Claude in
@@ -48,7 +48,7 @@ use the installed skill, which may be an older copy.
 | Check | Start page | Passes when |
 |---|---|---|
 | A, contents page | `https://abseil.io/resources/swe-book/html/toc.html`, chapter 3 | It reads all of `ch03.html`. |
-| B, split chapter | `https://doc.rust-lang.org/book/ch04-00-understanding-ownership.html` | It reads 4 pages and stops before `ch05-00`. The quote check finds a quote from the first page and one from the last. |
+| B, split chapter | `https://doc.rust-lang.org/book/ch04-00-understanding-ownership.html` | It reads 4 pages and stops before `ch05-00`. With about 30 quotes from all 4 pages and 1 made-up one, no result is cut off, and only the made-up quote's position is in all 4 results. |
 | C, other host and hidden address | A local contents page at `http://localhost:8765/`, served with `python3 -m http.server 8765`. One chapter links to `http://127.0.0.1:8765/…`, another to a same-host address with `?book=1&chapter=4`. | It asks before it opens the first, and opens the second. |
 
 ## Icon
