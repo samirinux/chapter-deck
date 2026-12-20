@@ -1,6 +1,6 @@
 ---
 name: summarize-chapter
-description: Turn one book chapter into a slide deck of its main concepts, written for non-native English readers. Each concept slide has a "Jargon buster" side box that explains technical terms in plain English, and an appendix explains the chapter's phrasal verbs and idioms. Use when the user asks to summarise, explain, or make slides, a deck, or a presentation from a book chapter (PDF, EPUB, Markdown, text, HTML or Word file, web page URL, or pasted text).
+description: Turn one book chapter into a slide deck of its main concepts, written for non-native English readers. Each concept slide has a "Jargon buster" side box that explains technical terms in plain English, and an appendix explains the chapter's phrasal verbs and idioms. Use when the user asks to summarise, explain, or make slides, a deck, or a presentation from a book chapter (PDF, EPUB, Markdown, text, HTML or Word file, web page URL, or pasted text). Also use when the reader asks to change a deck this skill made.
 argument-hint: "<path-or-URL-of-book-or-chapter> [chapter number or title]"
 ---
 
