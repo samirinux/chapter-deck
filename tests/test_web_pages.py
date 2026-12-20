@@ -162,6 +162,10 @@ class LinkSnippetTests(unittest.TestCase):
     def test_does_not_open_a_link_to_another_host(self):
         self.assertEqual(self.open_link(0, [{"href": "https://other.example/a.html"}]), [])
 
+    def test_names_the_other_host_it_did_not_open(self):
+        links = [{"href": "https://other.example/a.html"}]
+        self.assertIn("other.example", self.run_snippet(1, "n", "0", links, HERE)["result"])
+
 
 if __name__ == "__main__":
     unittest.main()
