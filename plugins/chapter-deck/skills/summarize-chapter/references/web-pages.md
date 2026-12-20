@@ -1,9 +1,10 @@
 # Reading a chapter from a URL
 
 Read the page with the Claude in Chrome extension (`mcp__claude-in-chrome__*` tools). It shows the
-page as the user's own browser does, so pages built with JavaScript work, and so do books the user
-is signed in to. Don't replace it with WebFetch or `curl`: WebFetch may return a shortened version,
-and the appendix needs the chapter's exact sentences.
+page as the user's own browser does, so it can read pages built with JavaScript, and books the user
+is signed in to, if the page holds the chapter as text. Step 2 checks that. Don't replace it with
+WebFetch or `curl`: WebFetch may return a shortened version, and the appendix needs the chapter's
+exact sentences.
 
 ## 1. Open the page
 
@@ -25,21 +26,59 @@ and search, never to extract the chapter text.
 
 ```js
 JSON.stringify({
-  title: document.title,
+  title: document.title.slice(0, 60),
+  pdf: document.contentType === 'application/pdf',
   chars: document.body.innerText.length,
+  frames: [...document.querySelectorAll('iframe, frame, embed, object')]
+    .filter(f => f.clientWidth * f.clientHeight > innerWidth * innerHeight / 4).length,
   headings: [...document.querySelectorAll('h1,h2,h3')].slice(0, 25)
     .map((h, i) => i + ' ' + h.tagName + ' ' + h.innerText.trim().replace(/\s+/g, ' ').slice(0, 25))
 })
 ```
 
+`frames` counts the large frames (pages inside the page). `chars` doesn't include their text.
+
 | The page is | Do this |
 |---|---|
 | One chapter | Go to step 3. |
+| A chapter with little text, or an almost empty page: `chars` is under about 10,000, or `frames` isn't 0 | The text may load late or as you scroll, or be in a frame. Load the rest of the page (below). |
 | A whole book on one page | Isolate the chapter (below), then go to step 3. If the user didn't name a chapter, ask. |
 | A table of contents or book home page | Get the address of the chapter's link (below), open it with `navigate`, then do step 2 again on the new page. If the user didn't name a chapter, ask. |
 | One part of a chapter split over several pages. The first part may be only a short introduction | Do steps 2 and 3 on each page. Then get the address of the book's own "next" link (below) and open it with `navigate`. Stop before the next chapter: the link's address or text usually shows it (`ch04-03` → `ch05-00`). If not, open the page and look at its heading. Keep a list of the pages, because step 4 opens each one again. |
 | A sign-in page, paywall, preview or CAPTCHA | Stop. Ask the user to sign in or open the full chapter in that tab, then continue. Never type passwords or try to get past the block. |
-| A PDF (Chrome's viewer gives "No text content found") | Ask the user to save the PDF and give you its path. Then read it as a PDF file. |
+| A PDF (`pdf` is `true`) | Ask the user to save the PDF and give you its path. Then read it as a PDF file. |
+
+**Load the rest of the page.** Run this with `javascript_tool`. It scrolls down one screen a second,
+until nothing has changed for 5 seconds. It stops after about 20 seconds, because the tool ends a
+script after 45, and Chrome slows down a page in a background window:
+
+```js
+await (async () => {
+  const stop = Date.now() + 20000;
+  let last, still = 0;
+  while (still < 5 && Date.now() < stop) {
+    await new Promise(r => setTimeout(r, 1000));
+    const boxes = [...document.querySelectorAll('*')]
+      .filter(e => e.scrollHeight > e.clientHeight && e.clientWidth > innerWidth / 4);
+    const now = boxes.map(e => e.scrollTop) + ' ' + document.body.innerText.length;
+    still = now === last ? still + 1 : 0;
+    last = now;
+    boxes.forEach(e => e.scrollBy({ top: e.clientHeight, behavior: 'instant' }));
+  }
+  return still < 5 ? 'still loading' : 'finished';
+})()
+```
+
+If it returns `still loading`, run it again, up to 3 times. Then run the first snippet of this step
+again, and use the table with the new numbers. If `chars` is still low or `frames` still isn't 0,
+read the page with `get_page_text` and decide:
+
+- **The chapter is complete.** It may be a short one, or the introduction of a split chapter. Go to
+  step 3.
+- **There is no text, only menus, only one screen of the book, or the text starts or stops in the
+  middle.** Stop. These tools can't reliably read a book that is in a frame, is drawn as a picture,
+  or shows one screen at a time. Tell the user what you found, and ask for the chapter as a file or
+  pasted text. Don't turn the pages yourself, and don't make a deck from part of a chapter.
 
 **Find a chapter's heading index.** The list above shows only the first 25 headings. Search all of
 them for the chapter and the one after it, with the numbering the book uses (`40` or `XL`):
@@ -53,16 +92,17 @@ JSON.stringify([...document.querySelectorAll('h1,h2,h3')]
 **Isolate one chapter.** This changes only your copy of the page; reloading restores it. Set `a` to
 the index of the chapter's heading and `b` to the index of the *next chapter's* heading (not the next
 subheading). For the last chapter, use the heading of whatever follows it, or `r.setEndAfter(document.body.lastChild)`.
+The chapter goes into one `<article>`, because `get_page_text` reads only the longest one.
 
 ```js
 const hs = [...document.querySelectorAll('h1,h2,h3')];
 const r = document.createRange();
 r.setStartBefore(hs[a]);
 r.setEndBefore(hs[b]);
-const main = document.createElement('main');
-main.append(r.cloneContents());
-document.body.replaceChildren(main);
-main.innerText.length
+const chapter = document.createElement('article');
+chapter.append(r.cloneContents());
+document.body.replaceChildren(chapter);
+chapter.innerText.length
 ```
 
 If the book marks its chapters with something other than headings, use that element instead.
@@ -107,15 +147,24 @@ the host is not the one you expected, don't read the page: show the user the res
 
 ## 3. Read the whole chapter
 
-Call `get_page_text` with `max_chars` **above the `chars` value from step 2**. The default is 50,000
-and many chapters are longer, so the end would be missing.
+Call `get_page_text` with `max_chars: 1` first. It returns almost no text, but its last line gives the
+length of the text it can read: `[output truncated at 1 of 28538 characters …]`. If that is more than
+`chars` from step 2, the page was still loading: do step 2 again.
+
+Then call it with `max_chars` **above that length**. The default is 50,000 and many chapters are
+longer, so the end would be missing.
 
 Before you go on, check that:
 
 - there is no `[output truncated at …]` line. If there is, call it again with a larger `max_chars`;
 - if the result was saved to a file because it is long, you have read that whole file;
-- the main text reaches its real ending, not the middle of an argument. Footnotes and a licence line
-  may come after it.
+- the text has all the chapter's headings from step 2, and its length is close to `chars`, or to the
+  length of the chapter you isolated. (`chars` also counts menus.) If a heading is missing, or menus
+  don't explain the difference, the tool read only one part of the page. Isolate the chapter (step 2),
+  then do this step again;
+- the main text starts at its heading and reaches its real ending, not the middle of an argument.
+  Footnotes and a licence line may come after it. If it doesn't, load the rest of the page (step 2)
+  and read it again. If that doesn't help, stop and ask the user for a file or pasted text.
 
 Ignore menus, adverts, comments and cookie notices. `{19}`, `[19]` or a digit joined to a word
 (`life span1`) is usually a page number or footnote mark: leave it out of quotes. A decorated first
@@ -141,6 +190,7 @@ JSON.stringify([...quotes.keys()].filter(i => !page.includes(norm(quotes[i]))))
 inside it. Compare it with the text you read, and fix it if the words differ.
 
 For a chapter split over several pages, run the check on each page with the same quotes in the same
-order. Every quote must be found on one of them, so no position may be in all the results.
+order. Every quote must be found on one of them, so no position may be in all the results. If you
+loaded the rest of a page in step 2, do that again before you run the check on it.
 
 Then close your tab with `tabs_close_mcp`.
