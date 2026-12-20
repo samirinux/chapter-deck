@@ -143,6 +143,31 @@ Apply this to **all** slide text: summaries, points, definitions, meanings and t
 5. Tell the user the HTML path and how to use it: open it in a browser, use ← → (or the on-screen
    buttons) to move, press **T** to switch between dark and light, and press **P** to print or save
    as PDF (one slide per page, in the theme on screen). Then give a
-   one-line summary: number of concepts, jargon terms, and appendix entries.
+   one-line summary: number of concepts, jargon terms, and appendix entries. Then do Step 6 in the
+   same message.
 
-For several chapters, make one deck per chapter, one after another, with the same steps.
+## Step 6: Let the reader review the deck
+
+A finished deck is a draft until the reader says it works for them. In the same message as Step 5,
+ask one short question, then **end your turn**: please look through the slides, and say either that
+the deck is good, or what to change (for example a simpler Jargon buster, a missing concept, or a
+slide to remove). They can name a slide by its title or by "Concept 3".
+
+When they answer:
+
+1. **Approved** ("it's good", "done"): reply in one short line and stop. Don't edit, render or ask again.
+2. **Any change requested**, even in a reply that also praises the deck:
+   - Edit the **spec** (`.deck.json`), never the HTML. Change only what they asked for. Don't rebuild
+     the deck, so that earlier rounds of changes stay.
+   - Keep the rules of Steps 1–4. A new concept gets its own Jargon buster, and its phrasal verbs and
+     idioms go in the appendix. Read the chapter again for anything new, so that quotes stay exact.
+     Each term stays defined once: if you remove a slide that defines a term used later, define it on
+     the next slide that uses it.
+   - If a request breaks these rules or goes beyond what the renderer does (an eighth concept, a fifth
+     term in one box, bigger letters), say so in one sentence and offer the nearest change that works.
+   - Repeat Step 5, items 2–4, with the same file names. Then say what changed (one short line per
+     change), ask them to reload the page, and ask the question above again.
+3. Keep going until they approve.
+
+For several chapters, make one deck per chapter, one after another, with the same steps. Finish the
+review of one deck before you start the next.
