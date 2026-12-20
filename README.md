@@ -37,8 +37,8 @@ CI (`.github/workflows/ci.yml`) runs the same commands on every push: the tests 
 3.13, and both validations with `--strict` using the latest Claude Code CLI.
 
 `tests/test_web_pages.py` checks `references/web-pages.md`, the instructions for reading a chapter from
-a URL: the Chrome tools it loads, and the JavaScript that measures and loads a page, finds and opens
-links, and checks quotes. The JavaScript runs in Node.js against a fake page; without `node` on `PATH`,
+a URL: the Chrome tools it loads, and the JavaScript that measures and loads a page, isolates a chapter,
+finds and opens links, and checks quotes. The JavaScript runs in Node.js against a fake page; without `node` on `PATH`,
 those tests are skipped.
 
 CI has no browser, so after a change to `web-pages.md`, also run these checks by hand with Claude in

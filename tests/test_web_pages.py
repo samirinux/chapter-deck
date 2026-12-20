@@ -87,6 +87,27 @@ vm.runInNewContext(`(async () => (${snippet}))()`, window)
 """
 
 
+# Runs a snippet on a fake page that is a list of blocks. A range copies the blocks between two of
+# them.
+ISOLATE_HARNESS = """
+const vm = require('vm');
+const { snippet, blocks } = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const nodes = blocks.map(([tagName, innerText]) => ({ tagName, innerText }));
+let body = nodes;
+const document = {
+  querySelectorAll: () => nodes.filter(n => /^H[123]$/.test(n.tagName)),
+  createRange: () => ({
+    setStartBefore(n) { this.from = nodes.indexOf(n); },
+    setEndBefore(n) { this.to = nodes.indexOf(n); },
+    cloneContents() { return nodes.slice(this.from, this.to); } }),
+  createElement: tagName => ({ tagName, kids: [], append(part) { this.kids.push(...part); },
+    get innerText() { return this.kids.map(k => k.innerText).join(' '); } }),
+  body: { replaceChildren(...children) { body = children; } } };
+const result = vm.runInNewContext(snippet, { document });
+process.stdout.write(JSON.stringify({ result, body: body.map(e => [e.tagName, e.innerText]) }));
+"""
+
+
 def loaded_tools() -> set[str]:
     """The Chrome tools in step 1's `select:` list."""
     select = re.search(r"`select:([^`]+)`", DOC)
@@ -231,6 +252,16 @@ class LoadSnippetTests(unittest.TestCase):
         done = self.load(self.PARTS % "Infinity")
         self.assertEqual(done["result"], "still loading")
         self.assertLessEqual(done["clock"], 30_000)
+
+
+@unittest.skipUnless(shutil.which("node"), "needs Node.js")
+class IsolateSnippetTests(unittest.TestCase):
+    def test_leaves_only_the_chapter_in_one_article(self):
+        [snippet] = [s for s in snippets() if "createRange" in s]
+        blocks = [["H1", "One"], ["P", "first"], ["H1", "Two"], ["P", "second"], ["H1", "Three"]]
+        done = node(ISOLATE_HARNESS, snippet="const a = 1, b = 2;\n" + snippet, blocks=blocks)
+        self.assertEqual(done["body"], [["article", "Two second"]])
+        self.assertEqual(done["result"], len("Two second"))
 
 
 @unittest.skipUnless(shutil.which("node"), "needs Node.js")
