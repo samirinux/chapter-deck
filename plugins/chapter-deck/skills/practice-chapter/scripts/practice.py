@@ -213,7 +213,9 @@ def apply_result(entry: dict, result: str, today: date) -> None:
         entry["box"] += 1
         days = INTERVALS[min(entry["box"], len(INTERVALS)) - 1]
     else:
-        entry["box"] = max(entry["box"] - 1, 0) if result == "partial" else 0
+        # Only the first wrong answer of a day moves the box back: a second try doesn't cost twice.
+        if not any(a["date"] == today.isoformat() and a["result"] != "got" for a in entry["attempts"]):
+            entry["box"] = max(entry["box"] - 1, 0) if result == "partial" else 0
         days = 1
     entry["due"] = (today + timedelta(days=days)).isoformat()
 

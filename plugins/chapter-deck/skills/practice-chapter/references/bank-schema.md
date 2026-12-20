@@ -55,5 +55,5 @@ One question must not answer another one: the reader sees them in the same sessi
 
 The script sets them. An unaided correct answer moves the next review further away: 1, 3, 7, 16,
 35, then 90 days. `partial` goes one step back and returns the next day. `missed` starts again from
-the beginning. A correct second try on the same day is saved, but doesn't move the date, because
-it shows short-term memory only.
+the beginning. A second try on the same day is saved, but doesn't move the date: a correct one shows
+short-term memory only, and a wrong one doesn't move the problem back twice.
