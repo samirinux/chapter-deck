@@ -1,0 +1,123 @@
+{
+  "book": {
+    "title": "Systems That Hold Up",
+    "chapter_title": "Caching",
+    "chapter_number": 4,
+    "source": "../summarize-chapter/examples/sample-chapter.md"
+  },
+  "status": "approved",
+  "reader_context": "Writes Python. English is a second language.",
+  "setup": {
+    "language": "Python 3.11 or newer",
+    "version_command": "python3 --version",
+    "install": "https://www.python.org/downloads/",
+    "found": "Python 3.13.1"
+  },
+  "labs": [
+    {
+      "id": "lab-01",
+      "concept": "Hit ratio",
+      "title": "Predict the hit ratio",
+      "type": "predict-then-run",
+      "goal": "Work out by hand the hit ratio of a short list of page requests, then run the code to see if you were right.",
+      "passes_when": "The check says that your prediction matches the number that the code prints.",
+      "minutes": 10,
+      "evidence": "The share of requests answered by the cache is the hit ratio.",
+      "look_up": "Hits, misses and the hit ratio, paragraph 1",
+      "steps": [
+        "Open hit_ratio.py and read it. Do not run it yet.",
+        "Go through the list of requests in order. For each one, decide if it is a hit or a miss.",
+        "Write the hit ratio that you expect, as a number, in prediction.txt.",
+        "Run the check. If you were wrong, find the request that you counted wrongly, and try again."
+      ],
+      "files": [
+        "hit_ratio.py",
+        "prediction.txt",
+        "check.py"
+      ],
+      "check_command": "python3 check.py",
+      "hints": [
+        "A request is a hit only if that page was asked for earlier. Mark each request as a hit or a miss, one by one.",
+        "The cache starts empty, so the first request for each page is always a miss."
+      ],
+      "solution": {
+        "explanation": "There are 4 different pages, so 4 requests are misses (the first time each page is asked for). The other 6 of the 10 requests are hits. The hit ratio is hits divided by requests, so 6 / 10 = 60%. This is the number that the chapter says to judge a cache by.",
+        "files": [
+          "prediction.txt"
+        ]
+      }
+    },
+    {
+      "id": "lab-02",
+      "concept": "Stale data and invalidation",
+      "title": "The price that would not change",
+      "type": "debug-the-broken-code",
+      "goal": "Find why a shop still shows the old price after the price changed, and fix it without throwing away the other cached prices.",
+      "passes_when": "All the tests in test_shop.py pass.",
+      "minutes": 15,
+      "evidence": "Invalidation is precise but easy to get wrong, because every place that writes the data has to remember to do it.",
+      "look_up": "Keeping data fresh: expiry and invalidation, paragraph 2",
+      "steps": [
+        "Run the check and read which test fails.",
+        "Read shop.py. Follow what happens to a price from the moment it is first read.",
+        "Fix the bug in shop.py. Change as little as you can.",
+        "Run the check again until every test passes."
+      ],
+      "files": [
+        "shop.py",
+        "test_shop.py"
+      ],
+      "check_command": "python3 -m unittest test_shop",
+      "hints": [
+        "Look at the failing test. What price does the shop show after the change, and where does that price come from?",
+        "A price is copied into the cache the first time it is read. What should happen to that copy when the price changes?",
+        "One test checks that the other products stay in the cache, so removing everything is not the answer."
+      ],
+      "solution": {
+        "explanation": "set_price changed the database but left the old copy in the cache, so get_price kept returning the stale price. The fix is invalidation: when the code that changes the data runs, it also removes that product's cached copy. The next read then loads the new price. Only that one product is removed, so the other prices stay cached.",
+        "files": [
+          "shop.py"
+        ]
+      }
+    },
+    {
+      "id": "lab-03",
+      "concept": "LRU eviction",
+      "title": "Build a small LRU cache",
+      "type": "small-build",
+      "goal": "Build a cache with a fixed size that removes the entry that was used least recently when it is full.",
+      "passes_when": "All the tests in test_lru_cache.py pass.",
+      "minutes": 25,
+      "evidence": "The most popular policy is LRU — least recently used — which throws away the entry that has gone unused for the longest time.",
+      "look_up": "When the cache is full: eviction, paragraph 1",
+      "steps": [
+        "Read the three method descriptions in lru_cache.py.",
+        "Read test_lru_cache.py and write down in your own words what each test expects.",
+        "Fill in the class. Start with a cache of size 1, then make the bigger tests pass.",
+        "Run the check until every test passes."
+      ],
+      "files": [
+        "lru_cache.py",
+        "test_lru_cache.py"
+      ],
+      "check_command": "python3 -m unittest test_lru_cache",
+      "hints": [
+        "Decide first what \"used\" means. Does reading an entry count, or only writing it? The tests tell you.",
+        "You need to know the order in which entries were used. Which Python structure can remember an order, and let you move one entry to the end?",
+        "When you store a key that already exists, it is a use too."
+      ],
+      "solution": {
+        "explanation": "The cache keeps its entries in order of use, with the most recently used last. Every get and every put moves that key to the end. When a put makes the cache bigger than its size, the first entry is removed: it is the one that has gone unused for the longest time.",
+        "files": [
+          "lru_cache.py"
+        ]
+      }
+    }
+  ],
+  "left_out": [
+    {
+      "concept": "Choosing write-through or cache-aside",
+      "reason": "It is a judgement about how your data is used, so there is no single result to run. Practise it with questions instead."
+    }
+  ]
+}
