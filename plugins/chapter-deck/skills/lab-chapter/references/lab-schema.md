@@ -53,11 +53,12 @@ the reader sees.
 For a spec called `chapter-labs/<name>.labs.json`:
 
 ```
-chapter-labs/<name>/lab-01/…              the files in `files`
+chapter-labs/<name>/starters/lab-01/…     the files in `files`
 chapter-labs/<name>/solutions/lab-01/…    the files in `solution.files`
+chapter-labs/<name>/lab-01/…              the reader's copy of the starter: `render` makes it, you never touch it
 ```
 
-`verify` copies the lab folder, lays the solution files over the copy, and runs `check_command` there. Then
+`verify` copies the starter folder, lays the solution files over the copy, and runs `check_command` there. Then
 it runs the starter alone. It never changes your folders.
 
 ## What `check` rejects

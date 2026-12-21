@@ -24,11 +24,15 @@ chapter-labs/
   <book-slug>-ch<NN>.labs.json              the spec: you write it
   <book-slug>-ch<NN>.lab.md                 the lab sheet, no solutions: `render` writes it
   <book-slug>-ch<NN>.solutions.md           the solutions: `render` writes it
-  <book-slug>-ch<NN>/lab-01/…               starter files and the check
+  <book-slug>-ch<NN>/starters/lab-01/…      starter files and the check: you write them
   <book-slug>-ch<NN>/solutions/lab-01/…     solution files, with the names of the starter files they replace
+  <book-slug>-ch<NN>/lab-01/…               the reader's copy of the starter: `render` makes it
 ```
 
 Never write or change the two `.md` files by hand. Change the spec or the lab files, then run `render` again.
+
+**The `lab-NN/` folders belong to the reader.** Never write, change, delete or run anything in them. `check` and
+`verify` read only `starters/` and `solutions/`.
 
 ## Choose where to start
 
@@ -37,7 +41,7 @@ Never write or change the two `.md` files by hand. Change the spec or the lab fi
 | Names a chapter with no spec yet | Step 1 |
 | Names a chapter whose spec is `proposed` | Paste `python3 LABS plan <spec>` into your reply, then ask (Step 2). Don't make a new plan. |
 | Approves the plan, or asks to change it | The answers in Step 2 |
-| Asks to change labs that are already built | Edit the spec and the lab files, then Step 4 again |
+| Asks to change labs that are already built | Edit the spec and the files in `starters/` and `solutions/`, then Step 4 again. Keep the ids of the other labs. |
 | Is stuck on a lab | "When the reader is stuck" |
 
 ## Step 1: Read the chapter and decide
@@ -101,8 +105,8 @@ Every lab quotes the chapter word for word in `evidence` and says where to read 
 
 ```bash
 python3 LABS check <spec> --source <chapter text file>
-python3 LABS render <spec>
 python3 LABS verify <spec>
+python3 LABS render <spec>
 ```
 
 Fix every error, and every warning unless you have a clear reason to keep it. `check` also finds a solution
@@ -110,6 +114,10 @@ that leaks into a goal, step or hint. `verify` runs each check with the solution
 the starter (it must fail; for `refactor` it must pass), on temporary copies. Fix and repeat until
 `verify` prints `ok`. If it exits with code 3, a program is not installed here: tell the reader that the
 labs were not tested on this machine.
+
+Run `render` last: it copies each starter to the reader's `lab-NN/`, but never replaces a folder that is already
+there. If you changed a starter after that, run `render <spec> --fresh lab-NN` for that lab only. It gives the
+reader a new copy and keeps their old folder as `lab-NN-old/`: tell them so.
 
 Then review your own work: does each lab practise the concept that the plan gave it? Is the task a new
 situation and not the chapter's own example? Is there any answer in the lab sheet? Fix what you find.
@@ -120,7 +128,7 @@ Say, in short:
 
 - the path of the lab sheet (`chapter-labs/<name>.lab.md`);
 - the setup, in one line;
-- how to start lab 1 (`cd` into its folder and run the check);
+- how to start lab 1 (open a terminal in `chapter-labs/` and run the command from the lab sheet);
 - to try each lab before opening the solutions file;
 - the total time, and the concepts left out, with `/chapter-deck:practice-chapter` for spaced review of them.
 
