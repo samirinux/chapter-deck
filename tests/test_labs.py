@@ -9,6 +9,7 @@ import io
 import json
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -90,7 +91,7 @@ class Workspace(unittest.TestCase):
         self.base = self.dir / "b-ch01"
 
     def put(self, lab_id, starter, solution):
-        for folder, files in ((self.base / lab_id, starter), (self.base / "solutions" / lab_id, solution)):
+        for folder, files in ((self.base / "starters" / lab_id, starter), (self.base / "solutions" / lab_id, solution)):
             for name, text in files.items():
                 (folder / name).parent.mkdir(parents=True, exist_ok=True)
                 (folder / name).write_text(text, "utf-8")
@@ -245,10 +246,10 @@ class CheckApprovedTests(Workspace):
             self.assertIn(f"labs[0].{field}", self.errors(spec), field)
 
     def test_missing_starter_and_solution_files(self):
-        (self.base / "lab-01/test_calc.py").unlink()
+        (self.base / "starters/lab-01/test_calc.py").unlink()
         (self.base / "solutions/lab-01/calc.py").unlink()
         errors = self.errors(self.spec)
-        self.assertIn("b-ch01/lab-01/test_calc.py", errors.replace("\\", "/"))
+        self.assertIn("b-ch01/starters/lab-01/test_calc.py", errors.replace("\\", "/"))
         self.assertIn("b-ch01/solutions/lab-01/calc.py", errors.replace("\\", "/"))
 
     def test_paths_must_stay_inside_the_lab_folder(self):
@@ -312,14 +313,14 @@ class CheckApprovedTests(Workspace):
 
     def test_files_that_are_not_text_are_left_out_of_the_spoiler_check(self):
         (self.base / "solutions/lab-01/calc.py").write_bytes(b"\xff\xfe not text")
-        (self.base / "lab-01/other.bin").write_bytes(b"\xff\xfe")
+        (self.base / "starters/lab-01/other.bin").write_bytes(b"\xff\xfe")
         spec = approved()
         spec["labs"][0]["files"].append("other.bin")
         self.assertEqual(self.errors(spec), "")
 
     def test_cli_derives_the_lab_folder_from_the_spec_name(self):
         self.assertIn("ok:", self.run_cli("check", self.spec_path))
-        (self.base / "lab-01/calc.py").unlink()
+        (self.base / "starters/lab-01/calc.py").unlink()
         self.assertIn("calc.py", self.run_cli("check", self.spec_path, code=1))
 
 
@@ -439,6 +440,64 @@ class RenderTests(Workspace):
         (self.base / "solutions/lab-02/calc.py").write_bytes(b"\xff\xfe not text")
         self.assertIn("solutions/lab-02/calc.py", self.run_cli("render", self.spec_path, code=1))
         self.assertEqual(list(self.dir.glob("*.md")), [])
+
+
+class ReaderWorkTests(Workspace):
+    """The reader edits lab-NN/. The script must never lose that work, or mistake it for the starter."""
+
+    def setUp(self):
+        super().setUp()
+        self.save(approved(2))
+        self.run_cli("render", self.spec_path)
+        self.mine = self.base / "lab-01/calc.py"
+
+    def test_render_gives_the_reader_a_copy_of_each_starter(self):
+        for lab in ("lab-01", "lab-02"):
+            self.assertEqual((self.base / lab / "calc.py").read_text("utf-8"), STARTER)
+            self.assertEqual((self.base / lab / "test_calc.py").read_text("utf-8"), TESTS)
+
+    def test_a_solved_lab_does_not_break_any_command(self):
+        for solved in (SOLUTION, CLEAN):  # the same as the official solution, and another right answer
+            self.mine.write_text(solved, "utf-8")
+            for command in ("check", "plan", "render", "verify"):
+                self.run_cli(command, self.spec_path)
+            self.assertEqual(self.mine.read_text("utf-8"), solved)
+
+    def test_verify_never_runs_the_readers_code(self):
+        marker = self.dir / "ran"
+        self.mine.write_text(f"open({str(marker)!r}, 'w').close()\n", "utf-8")
+        self.run_cli("verify", self.spec_path)
+        self.assertFalse(marker.exists())
+
+    def test_render_says_which_labs_it_kept(self):
+        self.assertNotIn("kept", self.run_cli("render", self.spec_path))
+        self.mine.write_text(CLEAN, "utf-8")
+        out = self.run_cli("render", self.spec_path)
+        self.assertIn("kept b-ch01/lab-01", out)
+        self.assertNotIn("kept b-ch01/lab-02", out)
+
+    def test_fresh_replaces_one_lab_and_keeps_the_old_folder(self):
+        for n, old in enumerate(("lab-01-old", "lab-01-old-2")):
+            self.mine.write_text(f"# try {n}\n", "utf-8")
+            self.run_cli("render", self.spec_path, "--fresh", "lab-01")
+            self.assertEqual(self.mine.read_text("utf-8"), STARTER)
+            self.assertEqual((self.base / old / "calc.py").read_text("utf-8"), f"# try {n}\n")
+        self.assertFalse((self.base / "lab-02-old").exists())
+
+    def test_fresh_refuses_an_unknown_lab(self):
+        self.assertIn("lab-09", self.run_cli("render", self.spec_path, "--fresh", "lab-09", code=1))
+
+    @unittest.skipUnless(shutil.which("bash"), "needs bash")
+    def test_the_run_commands_work_one_after_another_in_one_terminal(self):
+        for lab in ("lab-01", "lab-02"):
+            (self.base / lab / "calc.py").write_text(SOLUTION, "utf-8")
+        sheet = (self.dir / "b-ch01.lab.md").read_text("utf-8")
+        blocks = re.findall(r"```bash\n(.*?)\n```", sheet, re.S)
+        self.assertEqual(len(blocks), 2)
+        done = subprocess.run(["bash", "-c", "set -e\n" + "\n".join(blocks)], cwd=self.dir, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stderr.count("Ran 1 test"), 2)
+        self.assertIn("folder that holds this file", sheet)
 
 
 class VerifyTests(Workspace):

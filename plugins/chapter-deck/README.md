@@ -114,17 +114,20 @@ chapter-labs/
   <book>-ch04.labs.json        the plan and the labs, as data
   <book>-ch04.lab.md           the lab sheet: start here. It has no solutions.
   <book>-ch04.solutions.md     the solutions
-  <book>-ch04/lab-01/…         the starter files and the check of each lab
+  <book>-ch04/lab-01/…         your copy of each lab: work here
+  <book>-ch04/starters/…       the untouched starter files
   <book>-ch04/solutions/…      the solution files
 ```
 
-Open the lab sheet, and **try each lab before you open the solutions**. To run the check of a lab, go to its
-folder and run the command that the lab sheet shows, for example:
+Open the lab sheet, and **try each lab before you open the solutions**. To run the check of a lab, open a
+terminal in `chapter-labs/` and run the command that the lab sheet shows, for example:
 
 ```bash
-cd chapter-labs/<book>-ch04/lab-02
-python3 -m unittest test_shop
+(cd <book>-ch04/lab-02 && python3 -m unittest test_shop)
 ```
+
+If you ask for changes later, your work is safe: Claude never replaces a lab folder that you have, unless you want
+a new copy. Then the old folder is kept as `lab-02-old`.
 
 You run the checks yourself: Claude never runs your code. For the ideas that have no lab (a judgement, a
 trade-off), use `practice-chapter`, which also brings them back for spaced review.
@@ -156,7 +159,7 @@ lab sheet. `render` and `verify` refuse a plan that you have not approved. The s
 ```bash
 python3 skills/lab-chapter/scripts/labs.py check my-chapter.labs.json --source my-chapter.md   # errors, spoilers, quotes
 python3 skills/lab-chapter/scripts/labs.py plan my-chapter.labs.json                          # the plan, as Markdown
-python3 skills/lab-chapter/scripts/labs.py render my-chapter.labs.json                        # lab sheet and solutions
+python3 skills/lab-chapter/scripts/labs.py render my-chapter.labs.json                        # lab sheet, solutions, your copies
 python3 skills/lab-chapter/scripts/labs.py verify my-chapter.labs.json                        # run every check, in copies
 ```
 

@@ -3,6 +3,7 @@
 
 Claude writes <name>.labs.json and the lab files. This script alone writes <name>.lab.md and
 <name>.solutions.md beside the spec, so a solution can never end up in the lab sheet through the layout.
+Starters stay untouched in starters/lab-NN/. The reader works in a copy, lab-NN/, which is never checked or run.
 Python 3.11+, standard library only.
 """
 
@@ -36,6 +37,7 @@ SHELL = re.compile(r"[|&;<>`]|\$\(")
 MAX_LABS, MAX_LAB_MINUTES, MAX_TOTAL_MINUTES, MAX_HINTS, MAX_STEPS = 6, 60, 120, 3, 8
 MIN_SPOILER = 12  # characters, not counting spaces
 PREDICTION = "prediction.txt"
+STARTERS = "starters"
 # The language that marks a code block, from the file extension.
 LANGUAGES = {".py": "python", ".js": "javascript", ".mjs": "javascript", ".ts": "typescript", ".java": "java",
              ".go": "go", ".rs": "rust", ".rb": "ruby", ".sh": "bash", ".c": "c", ".h": "c", ".cpp": "cpp",
@@ -207,7 +209,7 @@ def check_build(lab: dict, where: str, base: Path | None, errors: list[str], war
                 errors.append(f"{where}{field}: {name!r} must stay inside the lab folder")
     if base is None or len(errors) > problems or not is_text(lab.get("id")):
         return
-    start, solved = base / lab["id"], base / "solutions" / lab["id"]
+    start, solved = base / STARTERS / lab["id"], base / "solutions" / lab["id"]
     for folder, names in ((start, starter_names), (solved, solution_names)):
         for name in names:
             if not (folder / name).is_file():
@@ -263,7 +265,7 @@ def spec_name(path: Path) -> str:
 
 
 def lab_folder(path: Path) -> Path:
-    """The folder <name>/ beside the spec: it holds lab-NN/ and solutions/lab-NN/."""
+    """The folder <name>/ beside the spec: it holds starters/lab-NN/, solutions/lab-NN/ and the reader's lab-NN/."""
     return path.with_name(spec_name(path))
 
 
@@ -313,6 +315,11 @@ def link(base: Path, *parts: str) -> str:
     return quote("/".join((base.name, *parts)))
 
 
+def run_command(lab: dict, base: Path) -> str:
+    """The check, in a subshell: the reader's terminal stays in the same folder for the next lab."""
+    return f"(cd {shlex.quote(base.name)}/{lab['id']} && {lab['check_command']})"
+
+
 def lab_sheet(spec: dict, base: Path) -> str:
     book, setup, labs = spec["book"], spec["setup"], spec["labs"]
     install = f" Install it from {setup['install']}." if setup.get("install") else ""
@@ -323,6 +330,8 @@ def lab_sheet(spec: dict, base: Path) -> str:
     for lab in labs:
         out.append(f"| {lab['id']} | {cell(lab['title'])} | `{lab['type']}` | {lab['minutes']} min |")
     out.append(f"\n**Total time:** {sum(lab['minutes'] for lab in labs)} minutes")
+    out.append("\n**To run a check,** open a terminal in the folder that holds this file. "
+               "Every command below starts from there.")
     for lab in labs:
         out += ["", f"## {lab['id']}: {lab['title']}", "",
                 f"**Concept:** {lab['concept']}  ", f"**Type:** `{lab['type']}`: {TYPES[lab['type']]}  ",
@@ -333,7 +342,7 @@ def lab_sheet(spec: dict, base: Path) -> str:
         out += [f"{n}. {step}" for n, step in enumerate(lab["steps"], 1)]
         out += ["", "**Files:**", ""]
         out += [f"- [{name}]({link(base, lab['id'], *Path(name).parts)})" for name in lab["files"]]
-        out += ["", "**Run the check:**", "", fenced(f"cd {base.name}/{lab['id']}\n{lab['check_command']}", "bash"), "",
+        out += ["", "**Run the check:**", "", fenced(run_command(lab, base), "bash"), "",
                 f"**It works when:** {lab['passes_when']}", ""]
         for n, hint in enumerate(lab["hints"], 1):
             out += ["<details>", f"<summary>Hint {n} of {len(lab['hints'])}</summary>", "", hint, "", "</details>", ""]
@@ -360,6 +369,28 @@ def solutions_sheet(spec: dict, base: Path) -> str:
                 raise LabError(f"can't read {base.name}/solutions/{lab['id']}/{name} as text")
             out += [f"### {name}", "", fenced(text, LANGUAGES.get(Path(name).suffix.lower(), "")), ""]
     return "\n".join(out)
+
+
+# ---------- the reader's copies ----------
+
+def give_copies(spec: dict, base: Path, fresh: list[str]) -> list[str]:
+    """Copy each starter to lab-NN/ unless the reader has it already. Return messages about what was not replaced."""
+    messages = []
+    for lab in spec["labs"]:
+        starter, mine = base / STARTERS / lab["id"], base / lab["id"]
+        if mine.exists() and lab["id"] in fresh:
+            old, n = base / f"{lab['id']}-old", 2
+            while old.exists():
+                old, n = base / f"{lab['id']}-old-{n}", n + 1
+            mine.rename(old)
+            messages.append(f"moved the old {base.name}/{lab['id']} to {base.name}/{old.name}")
+        if not mine.exists():
+            shutil.copytree(starter, mine, ignore=shutil.ignore_patterns("__pycache__"))
+        elif any(not (mine / name).is_file() or (mine / name).read_bytes() != (starter / name).read_bytes()
+                 for name in lab["files"]):
+            messages.append(f"kept {base.name}/{lab['id']}: it differs from the starter, so it may hold the reader's work. "
+                            f"For a new copy, use --fresh {lab['id']}")
+    return messages
 
 
 # ---------- verifying the labs ----------
@@ -399,7 +430,7 @@ def verify_lab(lab: dict, base: Path, timeout: float) -> list[str]:
     with tempfile.TemporaryDirectory(prefix="labs-verify-") as tmp:
         for label in ("solution", "starter"):
             work = Path(tmp) / label
-            shutil.copytree(base / lab["id"], work)
+            shutil.copytree(base / STARTERS / lab["id"], work)
             if label == "solution":
                 for name in lab["solution"]["files"]:
                     target = work / name
@@ -464,12 +495,17 @@ def cmd_plan(args) -> int:
 def cmd_render(args) -> int:
     spec = load(args.spec)
     require_approved(spec, "render")
+    unknown = set(args.fresh) - {lab["id"] for lab in spec["labs"]}
+    if unknown:
+        raise LabError(f"--fresh: no such lab in the spec: {', '.join(sorted(unknown))}")
     base = lab_folder(args.spec)
     sheet, solutions = lab_sheet(spec, base), solutions_sheet(spec, base)
     name = spec_name(args.spec)
     write_atomic(args.spec.with_name(f"{name}.lab.md"), sheet)
     write_atomic(args.spec.with_name(f"{name}.solutions.md"), solutions)
     print(f"wrote {name}.lab.md (no solutions) and {name}.solutions.md beside {args.spec.name}")
+    for message in give_copies(spec, base, args.fresh):
+        print(message)
     return 0
 
 
@@ -523,7 +559,9 @@ def main(argv: list[str] | None = None) -> int:
     c = command("check", cmd_check, "check a spec")
     c.add_argument("--source", type=Path, help="chapter text, to check that every evidence quote is in it")
     command("plan", cmd_plan, "show the plan as Markdown, without any build field")
-    command("render", cmd_render, "write the lab sheet and the solutions beside an approved spec")
+    r = command("render", cmd_render, "write the lab sheet, the solutions, and the reader's copy of each new lab")
+    r.add_argument("--fresh", metavar="LAB", action="append", default=[],
+                   help="give the reader a new copy of this lab, and keep the old folder as lab-NN-old")
     v = command("verify", cmd_verify, "run every check with its solution and with its starter, in temporary copies")
     v.add_argument("--timeout", type=positive_number, default=60, help="seconds allowed for one check (default 60)")
 
