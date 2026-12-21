@@ -507,6 +507,12 @@ class ExampleTests(unittest.TestCase):
         self.assertGreaterEqual(len(self.spec["labs"]), 3)
         self.assertGreaterEqual(len(self.spec["left_out"]), 1)
 
+    def test_generate_eval_case_differs_from_the_example(self):
+        fixture = json.loads((EVALS / "labs-generate-after-approval/files/chapter-labs/systems-that-hold-up-ch04.labs.json")
+                             .read_text("utf-8"))
+        example = json.loads((EXAMPLES / "systems-that-hold-up-ch04.labs.json").read_text("utf-8"))
+        self.assertFalse({lab["concept"] for lab in fixture["labs"]} & {lab["concept"] for lab in example["labs"]})
+
     def test_example_renders(self):
         self.run_cli("render", self.dir / self.SPEC.name)
         sheet = (self.dir / "systems-that-hold-up-ch04.lab.md").read_text("utf-8")
@@ -543,12 +549,6 @@ class EvalLabFixtureTests(unittest.TestCase):
         self.assertEqual([lab["type"] for lab in spec["labs"]],
                          ["predict-then-run", "fill-in-the-gap", "debug-the-broken-code", "small-build",
                           "predict-then-run"])
-
-    def test_generate_case_differs_from_the_example(self):
-        fixture = json.loads((EVALS / "labs-generate-after-approval/files/chapter-labs/systems-that-hold-up-ch04.labs.json")
-                             .read_text("utf-8"))
-        example = json.loads((EXAMPLES / "systems-that-hold-up-ch04.labs.json").read_text("utf-8"))
-        self.assertFalse({lab["concept"] for lab in fixture["labs"]} & {lab["concept"] for lab in example["labs"]})
 
     def test_every_lab_case_is_complete(self):
         cases = sorted(EVALS.glob("labs-*"))
