@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: labs-generate-after-approval
+expected_outcome: |
+  Claude builds the approved labs with the script: spec set to approved, lab sheet and solutions rendered, verify passes, and the reply gives the lab sheet path without pasting solutions.
+context:
+  scaffold_script: place-files.sh
