@@ -294,8 +294,8 @@ def write_atomic(path: Path, text: str) -> None:
 
 def require_approved(spec: dict, action: str) -> None:
     if spec["status"] != "approved":
-        raise LabError(f"can't {action} a plan that is not approved yet; ask the reader to approve it, "
-                       "then set \"status\" to \"approved\"")
+        raise LabError(f"can't {action} a plan that is not approved yet. If the reader approved it or said not to wait, "
+                       "set \"status\" to \"approved\" and run 'check' again; if not, ask them first")
 
 
 # ---------- writing the lab sheet and the solutions ----------

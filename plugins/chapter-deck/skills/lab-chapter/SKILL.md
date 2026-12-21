@@ -73,14 +73,16 @@ Fix every error and warning in `check`. Then **paste the output of `plan` into y
 the reader may not see tool output, and this way the plan in the chat is the saved one. At most one short
 sentence goes before it. Then ask one question: does the reader approve it, or what should change (drop or
 add a lab, another type, another language, less time)? That question is the last thing in your reply.
-**End your turn.** Before approval, write no starter code, check, solution or lab sheet. If the reader's first message already says not to wait ("just make them"), show the
-plan and go on to Step 3 in the same turn.
+**End your turn.** Before approval, write no starter code, check, solution or lab sheet.
+
+The one exception: if the reader's first message already says not to wait ("just make them"), that is the approval.
+Paste the plan, ask nothing, set `"status": "approved"`, and go on to Step 3 in the same turn.
 
 When the reader answers:
 
 - **Approved:** set `"status": "approved"`, then Step 3.
 - **A change:** edit the plan only, run `check`, show `plan` again, and ask again. Repeat until it is approved.
-- **A change and "go ahead":** make the change, then Step 3.
+- **A change and "go ahead":** make the change, set `"status": "approved"`, then Step 3.
 - **A change that breaks the rules** (9 labs, a lab with no way to check it): say why in one sentence, and
   offer the nearest change that works.
 

@@ -379,6 +379,11 @@ class RenderTests(Workspace):
         self.assertIn("approved", self.run_cli("render", self.spec_path, code=1))
         self.assertEqual(list(self.dir.glob("*.md")), [])
 
+    def test_the_refusal_does_not_ask_again_when_the_reader_said_not_to_wait(self):
+        self.save(plan())
+        for command in ("render", "verify"):
+            self.assertIn("said not to wait", self.run_cli(command, self.spec_path, code=1))
+
     def test_a_spec_with_errors_is_refused(self):
         spec = approved()
         spec["labs"][0]["check_command"] = "python3 a.py | cat"
@@ -714,6 +719,12 @@ class SkillDocTests(unittest.TestCase):
         skill = (SKILL / "SKILL.md").read_text("utf-8")
         for needle in ("LABS", "check", "plan", "render", "verify", "approved", "proposed"):
             self.assertIn(needle, skill)
+
+    def test_every_way_to_start_building_sets_the_status(self):
+        skill = " ".join((SKILL / "SKILL.md").read_text("utf-8").split())
+        for start in ('("just make them")', "- **Approved:**", '- **A change and "go ahead":**'):
+            rule = skill.split(start, 1)[1].split("Step 3", 1)[0]
+            self.assertIn('set `"status": "approved"`', rule, start)
 
     def test_schema_reference_names_every_field(self):
         schema = (SKILL / "references/lab-schema.md").read_text("utf-8")
