@@ -1,0 +1,57 @@
+{
+  "book": {
+    "title": "Systems That Hold Up",
+    "chapter_title": "Caching",
+    "chapter_number": 4,
+    "source": "systems-that-hold-up-ch04.md"
+  },
+  "status": "proposed",
+  "reader_context": "Writes Python. English is a second language.",
+  "setup": {
+    "language": "Python 3.11 or newer",
+    "version_command": "python3 --version",
+    "install": "https://www.python.org/downloads/",
+    "found": "Python 3.13.1"
+  },
+  "labs": [
+    {
+      "id": "lab-01",
+      "concept": "Cache-aside",
+      "title": "Finish a cache-aside lookup",
+      "type": "fill-in-the-gap",
+      "goal": "Fill in the missing lines of a function that reads through a cache.",
+      "passes_when": "The tests pass: a miss reads the database once and a hit does not.",
+      "minutes": 15,
+      "evidence": "The application checks the cache first; on a miss it reads from the database and writes the answer into the cache.",
+      "look_up": "Patterns for filling the cache, paragraph 1"
+    },
+    {
+      "id": "lab-02",
+      "concept": "TTL expiry",
+      "title": "Predict what expires",
+      "type": "predict-then-run",
+      "goal": "Predict which entries are still in the cache after a given time, then run the code to see.",
+      "passes_when": "Your prediction matches the list that the code prints.",
+      "minutes": 10,
+      "evidence": "each entry is thrown away automatically after a fixed time, such as sixty seconds.",
+      "look_up": "Keeping data fresh, paragraph 2"
+    },
+    {
+      "id": "lab-03",
+      "concept": "Entries that expire together",
+      "title": "Spread out the expiry",
+      "type": "debug-the-broken-code",
+      "goal": "Find why all entries expire at the same moment, and fix it.",
+      "passes_when": "The tests pass: the entries expire at different times.",
+      "minutes": 15,
+      "evidence": "Adding a little random variation to each TTL also helps, so that entries do not all expire at the same moment.",
+      "look_up": "The thundering herd, paragraph 2"
+    }
+  ],
+  "left_out": [
+    {
+      "concept": "Choosing write-through or cache-aside",
+      "reason": "It is a judgement about how your data is used. There is no single result to run."
+    }
+  ]
+}
