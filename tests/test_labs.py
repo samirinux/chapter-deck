@@ -12,6 +12,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 SKILLS = Path(__file__).resolve().parents[1] / "plugins/chapter-deck/skills"
@@ -457,11 +458,21 @@ class VerifyTests(Workspace):
         self.assertIn("skipped", out)
         self.assertIn("no-such-program-for-labs-tests", out)
 
-    def test_the_check_runs_with_no_shell(self):
-        marker = self.dir / "marker"
-        self.save(self.good(check_command=f"python3 -c pass {marker}x"))
-        self.run_cli("verify", self.spec_path, code=1)
-        self.assertFalse(marker.exists())
+    def test_the_check_runs_in_a_copy_with_no_shell(self):
+        self.save(self.good())
+        calls, real = [], labs.subprocess.Popen
+
+        def spy(argv, *args, **kwargs):
+            calls.append((argv, kwargs))
+            return real(argv, *args, **kwargs)
+
+        with unittest.mock.patch.object(labs.subprocess, "Popen", spy):
+            self.run_cli("verify", self.spec_path)
+        self.assertEqual(len(calls), 2)
+        for argv, kwargs in calls:
+            self.assertEqual(argv, ["python3", "-m", "unittest", "test_calc"])
+            self.assertFalse(kwargs.get("shell"))
+            self.assertNotIn(self.dir, Path(kwargs["cwd"]).parents)
 
     def test_a_proposed_plan_is_refused(self):
         self.save(plan())
