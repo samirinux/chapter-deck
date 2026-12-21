@@ -35,7 +35,7 @@ Never write or change the two `.md` files by hand. Change the spec or the lab fi
 | The user | Do this |
 |---|---|
 | Names a chapter with no spec yet | Step 1 |
-| Names a chapter whose spec is `proposed` | Show `python3 LABS plan <spec>`, then ask (Step 2). Don't make a new plan. |
+| Names a chapter whose spec is `proposed` | Paste `python3 LABS plan <spec>` into your reply, then ask (Step 2). Don't make a new plan. |
 | Approves the plan, or asks to change it | The answers in Step 2 |
 | Asks to change labs that are already built | Edit the spec and the lab files, then Step 4 again |
 | Is stuck on a lab | "When the reader is stuck" |
@@ -65,10 +65,11 @@ python3 LABS check <spec> --source <chapter text file>
 python3 LABS plan <spec>
 ```
 
-Fix every error and warning in `check`. Show the output of `plan` as it is, so the plan in the chat is the
-saved one. Ask one question: does the reader approve it, or what should change (drop or add a lab, another
-type, another language, less time)? **End your turn.** Before approval, write no starter code, check,
-solution or lab sheet. If the reader's first message already says not to wait ("just make them"), show the
+Fix every error and warning in `check`. Then **paste the output of `plan` into your reply**, word for word:
+the reader may not see tool output, and this way the plan in the chat is the saved one. At most one short
+sentence goes before it. Then ask one question: does the reader approve it, or what should change (drop or
+add a lab, another type, another language, less time)? That question is the last thing in your reply.
+**End your turn.** Before approval, write no starter code, check, solution or lab sheet. If the reader's first message already says not to wait ("just make them"), show the
 plan and go on to Step 3 in the same turn.
 
 When the reader answers:
