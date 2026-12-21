@@ -52,8 +52,9 @@ kind of source, including URLs. Use only that table: the rest is about slide dec
 ask for photos or pasted text. If the reader can't give any, write the plan from general knowledge, set
 `book.general_knowledge` to `true`, leave out `evidence`, and say that the quotes are not checked.
 
-**If the chapter is not technical** (no code, commands or tools to run), say so in one or two sentences,
-suggest `practice-chapter` for it, and stop. Write no files.
+**If the chapter is not technical** (no code, commands or tools to run), stop. Write no files, and offer no other
+kind of lab. Your whole reply is two or three short sentences: labs are made for technical or programming chapters;
+this chapter has no code or commands to run; `/chapter-deck:practice-chapter` fits it better.
 
 Find the language and version that the chapter uses. If the chapter has no code, use the reader's language,
 or Python if you don't know it. Run the version command (for example `python3 --version`) to see if it is
@@ -98,8 +99,11 @@ time. For each lab, in this order:
 3. **The starter, made from the solution:** gaps marked `TODO` (`fill-in-the-gap`), one bug
    (`debug-the-broken-code`), an empty module (`small-build`), messy code (`refactor`), or an empty
    `prediction.txt` (`predict-then-run`).
-4. **The text:** `steps`, `hints`, and the `solution.explanation`. Steps never hold solution code. A hint points
-   to a way of thinking, not to the line to write.
+4. **The text:** `steps`, `hints`, and the `solution.explanation`. Steps never hold solution code. They say what
+   to do, not what to notice: no "watch out for the key that is stored twice". A hint points to a way of thinking,
+   not to the line to write. Even the last hint never states the cause of a bug, the tricky case of a prediction or
+   the answer. It sends the reader to a method ("make a table of each entry and its age"), a test message, or the
+   chapter.
 
 Every lab quotes the chapter word for word in `evidence` and says where to read again in `look_up`.
 
@@ -130,10 +134,12 @@ Say, in short:
 
 - the path of the lab sheet (`chapter-labs/<name>.lab.md`);
 - the setup, in one line;
-- how to start lab 1 (open a terminal in `chapter-labs/` and run the command from the lab sheet);
-- to try each lab before opening the solutions file;
+- how to start lab 1: open a terminal in `chapter-labs/`, follow the steps in the lab sheet, then run the check. Copy
+  the command from the lab sheet, exactly, in a code block;
+- not to open the solutions file before trying each lab;
 - the total time, and the concepts left out, with `/chapter-deck:practice-chapter` for spaced review of them.
 
+Give away nothing about a lab: name it by its title only. Don't describe its bug, its traps or what to look for.
 End with one line that offers changes.
 
 ## When the reader is stuck
