@@ -1,7 +1,8 @@
 # chapter-deck
 
 A Claude Code plugin that turns one book chapter into a slide deck of its **main concepts**, written
-for readers whose first language is not English.
+for readers whose first language is not English. It can also coach you until you own the ideas, and make
+hands-on labs for technical chapters.
 
 - **Concept slides**: the chapter's big idea, then 3–7 concepts, each with a one-sentence claim,
   short bullet points, and an example from the chapter.
@@ -28,6 +29,19 @@ chapter as a problem bank and a reference manual:
 - **Honest grading** against the chapter's own words. Your English is never graded. After a wrong
   answer, Claude sends you to the exact passage to read again, then you try once more.
 - **Spaced review**: problems come back after 1, 3, 7, 16, 35 and 90 days, and sooner when you miss one.
+
+A third skill, **lab-chapter**, is for chapters of technical or programming books. Reading about code is
+not the same as writing it, so it makes **hands-on labs**:
+
+- **A plan first.** Claude reads the chapter and shows a plan: which concepts get a lab, the type of each
+  lab (predict then run, fill in the gap, debug the broken code, small build, or refactor), what you will do,
+  how you will know it works, the language and setup, and the time. Then it **stops and waits**. You approve
+  the plan, or ask for changes (drop a lab, another type, another language, less time). Nothing is built
+  before you approve.
+- **Then the labs.** For each lab you get starter code, a check that you run, hints that you open one at a time,
+  and a solution in a separate file. Every lab quotes the chapter and says where to read again.
+- **Tested before you get them.** Claude runs each check with the solution (it must pass) and with the
+  starter (it must fail), so a lab can't be broken or already solved.
 
 ## Install
 
@@ -83,6 +97,38 @@ Claude saves the problems and your results in `chapter-practice/` in the current
 sessions from the same place. The `.bank.json` file holds the answers: don't open it before you
 practise.
 
+To make hands-on labs for a chapter of a technical book:
+
+```
+/chapter-deck:lab-chapter path/to/book.pdf 4
+```
+
+Claude shows the lab plan and waits. Say that it is good, or say what to change, and Claude builds the labs.
+You can also ask in your own words, and say if you don't want to wait: *"Make me Python labs for chapter 4,
+just make them"*.
+
+Claude saves the labs in `chapter-labs/` in the current directory:
+
+```
+chapter-labs/
+  <book>-ch04.labs.json        the plan and the labs, as data
+  <book>-ch04.lab.md           the lab sheet: start here. It has no solutions.
+  <book>-ch04.solutions.md     the solutions
+  <book>-ch04/lab-01/…         the starter files and the check of each lab
+  <book>-ch04/solutions/…      the solution files
+```
+
+Open the lab sheet, and **try each lab before you open the solutions**. To run the check of a lab, go to its
+folder and run the command that the lab sheet shows, for example:
+
+```bash
+cd chapter-labs/<book>-ch04/lab-02
+python3 -m unittest test_shop
+```
+
+You run the checks yourself: Claude never runs your code. For the ideas that have no lab (a judgement, a
+trade-off), use `practice-chapter`, which also brings them back for spaced review.
+
 ## How it works
 
 Claude reads the whole chapter and writes the content as a JSON spec (see
@@ -101,9 +147,28 @@ python3 skills/summarize-chapter/scripts/render_deck.py my-chapter.deck.json --t
 
 `skills/summarize-chapter/examples/` holds a sample chapter and the deck spec made from it.
 
+The labs work the same way. Claude writes a JSON spec, and the bundled `scripts/labs.py` (Python 3.11+,
+standard library only) checks it, shows the plan, writes the lab sheet and the solutions file, and verifies
+the labs. Because the script writes the lab sheet and the solutions file, a solution can't end up in the
+lab sheet. `render` and `verify` refuse a plan that you have not approved. The spec and the lab files are described in
+`skills/lab-chapter/references/lab-schema.md`.
+
+```bash
+python3 skills/lab-chapter/scripts/labs.py check my-chapter.labs.json --source my-chapter.md   # errors, spoilers, quotes
+python3 skills/lab-chapter/scripts/labs.py plan my-chapter.labs.json                          # the plan, as Markdown
+python3 skills/lab-chapter/scripts/labs.py render my-chapter.labs.json                        # lab sheet and solutions
+python3 skills/lab-chapter/scripts/labs.py verify my-chapter.labs.json                        # run every check, in copies
+```
+
+`skills/lab-chapter/examples/` holds three finished labs for the sample chapter: a spec and the files of each
+lab.
+
 ## Requirements
 
 `python3` (3.11 or newer) on `PATH`. No other dependencies for files and pasted text.
+
+For labs, you also need the runtime of the language that the chapter uses (for example Node.js or Go) to do
+them. Claude finds out if it is installed, and never installs anything. `python3` alone runs `labs.py`.
 
 URLs also need the Claude in Chrome extension, connected to Claude Code: run `/chrome`, or start with
 `claude --chrome`.

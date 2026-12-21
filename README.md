@@ -7,7 +7,9 @@
 A Claude Code plugin marketplace with one plugin, [`chapter-deck`](plugins/chapter-deck/README.md).
 It summarises a book chapter's main concepts as a slide deck for non-native English readers, with
 **Jargon buster** side boxes and an appendix of phrasal verbs and idioms. It can also coach you through the
-chapter with problems to recall, explain and apply, and bring them back on later days.
+chapter with problems to recall, explain and apply, and bring them back on later days. For a chapter of a
+technical book, it can propose hands-on labs, wait for your approval, and then build them with a check that you
+run.
 
 ## Install
 
@@ -29,7 +31,7 @@ From a local checkout, use `/plugin marketplace add ./path/to/chapter-deck` inst
 ## Develop
 
 ```bash
-python3 -m unittest discover -s tests -v                # renderer, web-page, practice and eval-fixture tests
+python3 -m unittest discover -s tests -v                # renderer, web-page, practice, labs and eval-fixture tests
 claude plugin validate plugins/chapter-deck --strict   # manifest + skill checks
 claude plugin validate . --strict                      # marketplace checks
 ```
@@ -41,6 +43,10 @@ CI (`.github/workflows/ci.yml`) runs the same commands on every push: the tests 
 a URL: the Chrome tools it loads, and the JavaScript that measures and loads a page, isolates a chapter,
 finds and opens links, and checks quotes. The JavaScript runs in Node.js against a fake page; without `node` on `PATH`,
 those tests are skipped.
+
+`tests/test_labs.py` runs small Python labs for real: it builds labs in a temporary folder and checks that
+`labs.py verify` accepts a good lab and reports a lab whose check fails with its solution, passes with its
+starter, or takes too long. The example labs of the skill are verified the same way.
 
 CI has no browser, so after a change to `web-pages.md`, also run these checks by hand with Claude in
 Chrome. Give each one to a new subagent with the path of your copy of the file. Tell it to use only the
@@ -55,8 +61,10 @@ use the installed skill, which may be an older copy.
 | D, late text | `http://localhost:8765/late.html`, served with `python3 -m http.server 8765 --directory tests/pages`. The text comes in 10 `<article>` parts: the first after 3 seconds, the others as you scroll. | It reads all 10 parts. |
 | E, reader app | `https://futurepress.github.io/epub.js/examples/spreads.html`, chapter 1 | It stops and asks for a file or pasted text. It doesn't turn pages or read the frame in another way. |
 
-`tests/evals/` checks how Claude behaves with both skills, for example that `practice-chapter` doesn't give
-away an answer, and that `summarize-chapter` asks for a review and applies changes to the deck spec. Each
+`tests/evals/` checks how Claude behaves with the skills, for example that `practice-chapter` doesn't give
+away an answer, that `summarize-chapter` asks for a review and applies changes to the deck spec, and that
+`lab-chapter` shows a plan and stops, changes the plan when asked, builds and verifies the labs only after
+approval, and says no to a chapter that isn't technical. Each
 case is one user turn, and any earlier state (such as a deck from a previous round) comes from the case's
 `files/` folder. CI doesn't run these cases, because they make real, billed model calls. They are kept
 outside the plugin so that it stays small, but `claude plugin eval` looks for them inside it. So run
@@ -72,6 +80,13 @@ To run only the deck review cases, once and without the no-plugin baseline:
 
 ```bash
 claude plugin eval "$tmp/chapter-deck" --scaffold --allow-tools Write Edit Bash --case 'deck-*' --runs 1 --ablation none --no-publish
+```
+
+The lab cases work the same way. `labs-generate-after-approval` takes the longest, because Claude builds and
+verifies three labs:
+
+```bash
+claude plugin eval "$tmp/chapter-deck" --scaffold --allow-tools Write Edit Bash --case 'labs-*' --runs 1 --ablation none --no-publish
 ```
 
 ## Icon
