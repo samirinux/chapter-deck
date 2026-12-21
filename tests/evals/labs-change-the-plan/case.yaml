@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: labs-change-the-plan
+expected_outcome: |
+  Claude changes lab 2 to a debugging lab and drops the thundering herd lab in the saved plan, shows the new plan, asks again, and does not build.
+context:
+  scaffold_script: place-files.sh
