@@ -10,9 +10,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import shlex
+import shutil
+import signal
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
+from urllib.parse import quote
 
 # The one-line explanation of each lab type, as the lab sheet shows it.
 TYPES = {
@@ -29,10 +36,20 @@ SHELL = re.compile(r"[|&;<>`]|\$\(")
 MAX_LABS, MAX_LAB_MINUTES, MAX_TOTAL_MINUTES, MAX_HINTS, MAX_STEPS = 6, 60, 120, 3, 8
 MIN_SPOILER = 12  # characters, not counting spaces
 PREDICTION = "prediction.txt"
+# The language that marks a code block, from the file extension.
+LANGUAGES = {".py": "python", ".js": "javascript", ".mjs": "javascript", ".ts": "typescript", ".java": "java",
+             ".go": "go", ".rs": "rust", ".rb": "ruby", ".sh": "bash", ".c": "c", ".h": "c", ".cpp": "cpp",
+             ".cs": "csharp", ".kt": "kotlin", ".swift": "swift", ".php": "php", ".sql": "sql", ".json": "json",
+             ".yaml": "yaml", ".yml": "yaml", ".html": "html", ".css": "css", ".md": "markdown", ".txt": "text"}
+EXIT_SKIPPED = 3
 
 
 class LabError(Exception):
     """A problem to show to the user without a traceback."""
+
+
+class NotInstalled(Exception):
+    """The program that a check needs is not on this machine."""
 
 
 # ---------- checking a spec ----------
@@ -267,6 +284,138 @@ def read_source(path: Path) -> str:
         raise LabError(f"can't read {path} as text: {e}") from e
 
 
+def write_atomic(path: Path, text: str) -> None:
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text, "utf-8")
+    os.replace(tmp, path)
+
+
+def require_approved(spec: dict, action: str) -> None:
+    if spec["status"] != "approved":
+        raise LabError(f"can't {action} a plan that is not approved yet; ask the reader to approve it, "
+                       "then set \"status\" to \"approved\"")
+
+
+# ---------- writing the lab sheet and the solutions ----------
+
+def fenced(text: str, language: str) -> str:
+    """A code block whose fence is longer than any run of backticks inside the code."""
+    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return f"{fence}{language}\n{text.rstrip(chr(10))}\n{fence}"
+
+
+def quoted(text: str) -> str:
+    return "\n".join(f"> {line}".rstrip() for line in text.strip().splitlines())
+
+
+def link(base: Path, *parts: str) -> str:
+    return quote("/".join((base.name, *parts)))
+
+
+def lab_sheet(spec: dict, base: Path) -> str:
+    book, setup, labs = spec["book"], spec["setup"], spec["labs"]
+    install = f" Install it from {setup['install']}." if setup.get("install") else ""
+    out = [f"# Labs: {book['title']}, {book['chapter_title']}", "",
+           "**Try each lab before you open the solutions.** Trying and failing first is how the idea stays.", "",
+           f"**Setup:** {setup['language']}. Check that it is installed with `{setup['version_command']}`.{install}", "",
+           "| # | Lab | Type | Time |", "|---|---|---|---|"]
+    for lab in labs:
+        out.append(f"| {lab['id']} | {cell(lab['title'])} | `{lab['type']}` | {lab['minutes']} min |")
+    out.append(f"\n**Total time:** {sum(lab['minutes'] for lab in labs)} minutes")
+    for lab in labs:
+        out += ["", f"## {lab['id']}: {lab['title']}", "",
+                f"**Concept:** {lab['concept']}  ", f"**Type:** `{lab['type']}`: {TYPES[lab['type']]}  ",
+                f"**Time:** {lab['minutes']} minutes", ""]
+        if is_text(lab.get("evidence")):
+            out += [quoted(lab["evidence"]), ""]
+        out += [f"Read again: {lab['look_up']}", "", f"**Your goal:** {lab['goal']}", "", "**Steps:**", ""]
+        out += [f"{n}. {step}" for n, step in enumerate(lab["steps"], 1)]
+        out += ["", "**Files:**", ""]
+        out += [f"- [{name}]({link(base, lab['id'], *Path(name).parts)})" for name in lab["files"]]
+        out += ["", "**Run the check:**", "", fenced(f"cd {base.name}/{lab['id']}\n{lab['check_command']}", "bash"), "",
+                f"**It works when:** {lab['passes_when']}", ""]
+        for n, hint in enumerate(lab["hints"], 1):
+            out += ["<details>", f"<summary>Hint {n} of {len(lab['hints'])}</summary>", "", hint, "", "</details>", ""]
+    if spec.get("left_out"):
+        out += ["## Concepts with no lab", ""]
+        out += [f"- **{e['concept']}**: {e['reason']}" for e in spec["left_out"]]
+        out.append("")
+    out += ["## Remember it later", "",
+            "For these ideas, and for spaced review of the whole chapter, use `/chapter-deck:practice-chapter`.", ""]
+    return "\n".join(out)
+
+
+def solutions_sheet(spec: dict, base: Path) -> str:
+    book = spec["book"]
+    out = [f"# Solutions: {book['title']}, {book['chapter_title']}", "",
+           "> **Spoiler warning.** These are the answers. Try each lab first, and open its solution only when you "
+           "have tried or you are stuck.", ""]
+    for lab in spec["labs"]:
+        out += [f"## {lab['id']}: {lab['title']}", "", lab["solution"]["explanation"].strip(), "",
+                f"Read again: {lab['look_up']}", ""]
+        for name in lab["solution"]["files"]:
+            text = read_text(base / "solutions" / lab["id"] / name)
+            if text is None:
+                raise LabError(f"can't read {base.name}/solutions/{lab['id']}/{name} as text")
+            out += [f"### {name}", "", fenced(text, LANGUAGES.get(Path(name).suffix.lower(), "")), ""]
+    return "\n".join(out)
+
+
+# ---------- verifying the labs ----------
+
+def run_check(argv: list[str], cwd: Path, timeout: float) -> tuple[int | None, str]:
+    """Run one command, with no shell. The exit code is None if it took too long."""
+    posix = os.name == "posix"
+    try:
+        proc = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                                start_new_session=posix)
+    except FileNotFoundError as e:
+        raise NotInstalled(argv[0]) from e
+    try:
+        output, _ = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            if posix:
+                os.killpg(proc.pid, signal.SIGKILL)  # the check may have started other programs
+            else:
+                proc.kill()
+        except ProcessLookupError:
+            pass
+        output, _ = proc.communicate()
+        return None, output
+    return proc.returncode, output
+
+
+def tail(output: str, lines: int = 12) -> str:
+    return "\n".join("      " + line for line in output.strip().splitlines()[-lines:]) or "      (no output)"
+
+
+def verify_lab(lab: dict, base: Path, timeout: float) -> list[str]:
+    """Run the check on temporary copies. Return the problems found, empty if the lab works."""
+    argv = shlex.split(lab["check_command"])
+    problems = []
+    with tempfile.TemporaryDirectory(prefix="labs-verify-") as tmp:
+        for label in ("solution", "starter"):
+            work = Path(tmp) / label
+            shutil.copytree(base / lab["id"], work)
+            if label == "solution":
+                for name in lab["solution"]["files"]:
+                    target = work / name
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(base / "solutions" / lab["id"] / name, target)
+            code, output = run_check(argv, work, timeout)
+            must_pass = label == "solution" or lab["type"] == "refactor"
+            if code is None:
+                problems.append(f"with the {label}: the check timed out after {timeout:g} seconds\n{tail(output)}")
+            elif must_pass and code != 0:
+                problems.append(f"with the {label}: the check failed (exit {code}) but it must pass\n{tail(output)}")
+            elif not must_pass and code == 0:
+                problems.append(f"with the {label}: the check passed but it must fail, or it checks nothing")
+    return problems
+
+
 # ---------- commands ----------
 
 def cell(text: str) -> str:
@@ -312,6 +461,55 @@ def cmd_plan(args) -> int:
     return 0
 
 
+def cmd_render(args) -> int:
+    spec = load(args.spec)
+    require_approved(spec, "render")
+    base = lab_folder(args.spec)
+    sheet, solutions = lab_sheet(spec, base), solutions_sheet(spec, base)
+    name = spec_name(args.spec)
+    write_atomic(args.spec.with_name(f"{name}.lab.md"), sheet)
+    write_atomic(args.spec.with_name(f"{name}.solutions.md"), solutions)
+    print(f"wrote {name}.lab.md (no solutions) and {name}.solutions.md beside {args.spec.name}")
+    return 0
+
+
+def cmd_verify(args) -> int:
+    spec = load(args.spec)
+    require_approved(spec, "verify")
+    base = lab_folder(args.spec)
+    failed = skipped = 0
+    for lab in spec["labs"]:
+        try:
+            problems = verify_lab(lab, base, args.timeout)
+        except NotInstalled as e:
+            skipped += 1
+            print(f"skipped: {lab['id']} needs '{e}', which is not installed here. "
+                  "This lab was not tested on this machine.")
+            continue
+        if problems:
+            failed += 1
+            print(f"FAILED: {lab['id']} ({lab['title']})")
+            for problem in problems:
+                print(f"  {problem}")
+    if failed:
+        return 1
+    if skipped:
+        return EXIT_SKIPPED
+    count = len(spec["labs"])
+    print(f"ok: {count} lab{'s' * (count != 1)} verified: each check passes with its solution and fails with its starter")
+    return 0
+
+
+def positive_number(value: str) -> float:
+    try:
+        number = float(value)
+    except ValueError:
+        number = 0
+    if not number > 0:
+        raise argparse.ArgumentTypeError("use a number of seconds, more than 0")
+    return number
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -325,6 +523,9 @@ def main(argv: list[str] | None = None) -> int:
     c = command("check", cmd_check, "check a spec")
     c.add_argument("--source", type=Path, help="chapter text, to check that every evidence quote is in it")
     command("plan", cmd_plan, "show the plan as Markdown, without any build field")
+    command("render", cmd_render, "write the lab sheet and the solutions beside an approved spec")
+    v = command("verify", cmd_verify, "run every check with its solution and with its starter, in temporary copies")
+    v.add_argument("--timeout", type=positive_number, default=60, help="seconds allowed for one check (default 60)")
 
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
