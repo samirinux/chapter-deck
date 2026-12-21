@@ -205,6 +205,23 @@ class CheckPlanTests(Workspace):
         self.assertEqual(self.errors(plan(3)), "")
 
 
+    def test_optional_text_fields_must_be_text_when_present(self):
+        for where, key in (("setup", "install"), ("setup", "found"), (None, "reader_context")):
+            spec = plan()
+            (spec[where] if where else spec)[key] = 5
+            self.assertIn(f"{key} must be text", self.errors(spec), key)
+
+    def test_check_prints_warnings_and_reports_unreadable_sources(self):
+        self.save(plan(7))
+        out = self.run_cli("check", self.spec_path)
+        self.assertIn("warning: 7 labs", out)
+        self.assertIn("ok: 7 labs", out)
+        self.assertIn("evidence NOT checked", out)
+        binary = self.dir / "chapter.bin"
+        binary.write_bytes(b"\xff\xfe\x00bad")
+        self.assertIn("can't read", self.run_cli("check", self.spec_path, "--source", binary, code=1))
+
+
 class CheckApprovedTests(Workspace):
     def setUp(self):
         super().setUp()
@@ -291,6 +308,14 @@ class CheckApprovedTests(Workspace):
         spec = approved()
         spec["labs"][0]["steps"] = [f"Do {i}." for i in range(9)]
         self.assertIn("steps", self.warnings(spec))
+
+
+    def test_files_that_are_not_text_are_left_out_of_the_spoiler_check(self):
+        (self.base / "solutions/lab-01/calc.py").write_bytes(b"\xff\xfe not text")
+        (self.base / "lab-01/other.bin").write_bytes(b"\xff\xfe")
+        spec = approved()
+        spec["labs"][0]["files"].append("other.bin")
+        self.assertEqual(self.errors(spec), "")
 
     def test_cli_derives_the_lab_folder_from_the_spec_name(self):
         self.assertIn("ok:", self.run_cli("check", self.spec_path))
@@ -410,6 +435,12 @@ class RenderTests(Workspace):
         self.assertIn("LEFT-CONCEPT", sheet)
 
 
+    def test_a_solution_that_is_not_text_is_refused_clearly(self):
+        (self.base / "solutions/lab-02/calc.py").write_bytes(b"\xff\xfe not text")
+        self.assertIn("solutions/lab-02/calc.py", self.run_cli("render", self.spec_path, code=1))
+        self.assertEqual(list(self.dir.glob("*.md")), [])
+
+
 class VerifyTests(Workspace):
     def good(self, **lab_over):
         spec = approved()
@@ -488,6 +519,20 @@ class VerifyTests(Workspace):
         self.save(self.good())
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             labs.main(["verify", str(self.spec_path), "--timeout", "0"])
+
+
+    def test_the_timeout_must_be_a_number(self):
+        self.save(self.good())
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            labs.main(["verify", str(self.spec_path), "--timeout", "soon"])
+
+    def test_a_check_that_starts_other_programs_is_stopped_with_them(self):
+        shell_tests = TESTS.replace("import unittest\n", "import subprocess\nimport sys\nimport unittest\n").replace(
+            "    def test_add(self):\n",
+            "    def test_add(self):\n        subprocess.run([sys.executable, '-c', 'import time; time.sleep(30)'])\n")
+        self.save(self.good(), starter={"calc.py": STARTER, "test_calc.py": shell_tests})
+        out = self.run_cli("verify", self.spec_path, "--timeout", "1", code=1)
+        self.assertIn("timed out", out)
 
 
 class ExampleTests(unittest.TestCase):
