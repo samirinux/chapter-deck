@@ -1,0 +1,79 @@
+{
+  "book": {
+    "title": "Systems That Hold Up",
+    "chapter_title": "Caching",
+    "chapter_number": 4,
+    "source": "systems-that-hold-up-ch04.md"
+  },
+  "status": "proposed",
+  "reader_context": "Writes Python. English is a second language.",
+  "setup": {
+    "language": "Python 3.11 or newer",
+    "version_command": "python3 --version",
+    "install": "https://www.python.org/downloads/",
+    "found": "Python 3.13.1"
+  },
+  "labs": [
+    {
+      "id": "lab-01",
+      "concept": "Hit ratio",
+      "title": "Predict the hit ratio",
+      "type": "predict-then-run",
+      "goal": "Predict the hit ratio of a small request log, then run the code to see it.",
+      "passes_when": "Your prediction matches the number that the code prints.",
+      "minutes": 10,
+      "evidence": "A cache with a hit ratio of 95% means only one request in twenty reaches the database.",
+      "look_up": "Hits, misses and the hit ratio, paragraph 2"
+    },
+    {
+      "id": "lab-02",
+      "concept": "Cache-aside",
+      "title": "Finish a cache-aside lookup",
+      "type": "fill-in-the-gap",
+      "goal": "Fill in the missing lines of a function that reads through a cache.",
+      "passes_when": "The tests pass: a miss reads the database once and a hit does not.",
+      "minutes": 15,
+      "evidence": "The application checks the cache first; on a miss it reads from the database and writes the answer into the cache.",
+      "look_up": "Patterns for filling the cache, paragraph 1"
+    },
+    {
+      "id": "lab-03",
+      "concept": "Invalidation",
+      "title": "Find the stale price",
+      "type": "debug-the-broken-code",
+      "goal": "Find why a changed price is still served from the cache, and fix it.",
+      "passes_when": "The tests pass: after an update the new price is returned.",
+      "minutes": 15,
+      "evidence": "Invalidation is precise but easy to get wrong, because every place that writes the data has to remember to do it.",
+      "look_up": "Keeping data fresh, paragraph 2"
+    },
+    {
+      "id": "lab-04",
+      "concept": "LRU eviction",
+      "title": "Build a small LRU cache",
+      "type": "small-build",
+      "goal": "Build a cache with a fixed size that removes the least recently used entry.",
+      "passes_when": "The tests pass: the oldest unused entry is the one removed.",
+      "minutes": 25,
+      "evidence": "The most popular policy is *LRU* — least recently used — which throws away the entry that has gone unused for the longest time.",
+      "look_up": "When the cache is full, paragraph 1"
+    },
+    {
+      "id": "lab-05",
+      "concept": "Thundering herd",
+      "title": "Predict a stampede",
+      "type": "predict-then-run",
+      "goal": "Predict how many database reads happen when a popular entry expires, then run it.",
+      "passes_when": "Your prediction matches the number that the code prints.",
+      "minutes": 10,
+      "evidence": "Imagine a very popular entry expires. In the same instant, thousands of requests miss the cache, and all of them hit the database at once.",
+      "look_up": "The thundering herd, paragraph 1"
+    }
+  ],
+  "left_out": [
+    {
+      "concept": "Choosing write-through or cache-aside",
+      "reason": "It is a judgement about how your data is used. There is no single result to run."
+    }
+  ]
+}
