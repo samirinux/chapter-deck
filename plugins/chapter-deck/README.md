@@ -137,8 +137,9 @@ trade-off), use `practice-chapter`, which also brings them back for spaced revie
 Claude reads the whole chapter and writes the content as a JSON spec (see
 `skills/summarize-chapter/references/deck-schema.md`). The bundled `scripts/render_deck.py`
 (Python 3.11+, standard library only) checks the spec and renders the deck. Keeping layout in code
-makes every deck look the same and stops slides from overflowing. The checker warns about crowded
-slides, over-long text, and terms defined twice.
+makes every deck look the same. If a slide is full, its text gets a little smaller so that it fits, but
+never too small to read. If it still doesn't fit, the slide says so, and you can ask Claude to shorten it.
+The checker warns about crowded slides, text that won't fit, and terms defined twice.
 
 You can run the renderer yourself:
 

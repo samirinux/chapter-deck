@@ -26,6 +26,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      # Without Chrome, the layout tests would be skipped without a word. Fail here instead.
+      - name: Show Chrome version
+        run: google-chrome --version
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
 

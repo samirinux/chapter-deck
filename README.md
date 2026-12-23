@@ -31,13 +31,18 @@ From a local checkout, use `/plugin marketplace add ./path/to/chapter-deck` inst
 ## Develop
 
 ```bash
-python3 -m unittest discover -s tests -v                # renderer, web-page, practice, labs and eval-fixture tests
+python3 -m unittest discover -s tests -v                # renderer, layout, web-page, practice, labs and eval-fixture tests
 claude plugin validate plugins/chapter-deck --strict   # manifest + skill checks
 claude plugin validate . --strict                      # marketplace checks
 ```
 
 CI (`.github/workflows/ci.yml`) runs the same commands on every push: the tests on Python 3.11 and
 3.13, and both validations with `--strict` using the latest Claude Code CLI.
+
+`tests/test_deck_layout.py` opens a rendered deck in headless Chrome, in a large window, in a small window and
+with the print styles. It checks that no text covers the footer, that hidden text is always announced, and that
+the letters stay big enough to read. Without Chrome or Chromium, those tests are skipped. GitHub's Ubuntu
+runners include Chrome, so CI runs them.
 
 `tests/test_web_pages.py` checks `references/web-pages.md`, the instructions for reading a chapter from
 a URL: the Chrome tools it loads, and the JavaScript that measures and loads a page, isolates a chapter,
@@ -48,7 +53,7 @@ those tests are skipped.
 `labs.py verify` accepts a good lab and reports a lab whose check fails with its solution, passes with its
 starter, or takes too long. The example labs of the skill are verified the same way.
 
-CI has no browser, so after a change to `web-pages.md`, also run these checks by hand with Claude in
+CI can't run Claude in Chrome, so after a change to `web-pages.md`, also run these checks by hand with Claude in
 Chrome. Give each one to a new subagent with the path of your copy of the file. Tell it to use only the
 tools and JavaScript in the file, to stop and report when the file doesn't say what to do, and not to
 use the installed skill, which may be an older copy.

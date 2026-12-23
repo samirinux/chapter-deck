@@ -55,6 +55,9 @@ don't summarise only the section headings.
    - `why_it_matters` (optional): one sentence of practical consequence.
    - `source` (optional): page or section reference, e.g. `pp. 112–118` or `§4.3`. For a web page
      without page numbers, use the section heading.
+
+   Keep the whole slide short: `summary`, `points`, `example` and `why_it_matters` together stay under
+   ~1,300 characters (~1,800 on a slide without a Jargon buster). More than that does not fit.
 4. Optional `connections`: 2–5 bullets on how the concepts relate. Use this when the chapter builds
    an argument step by step.
 5. `takeaways`: 3–5 bullets a reader should remember a week later.
@@ -73,6 +76,7 @@ a "hit"), and Latin or Greek terms.
   definitions. Start with what the thing *is* or *does*.
 - `analogy` (optional): a short everyday comparison, only when it really helps. It is shown after
   "Think of it like:", so write only the comparison: `a notepad on your desk`, not `Like a notepad…`.
+- All the definitions and analogies in one box: max ~700 characters together. More than that does not fit.
 - Use the term in the slide text (summary or points) so the reader sees it in context. The
   renderer underlines its first use, including a simple plural (`cache` → `caches`).
 
@@ -165,6 +169,9 @@ When they answer:
      the next slide that uses it.
    - If a request breaks these rules or goes beyond what the renderer does (an eighth concept, a fifth
      term in one box, bigger letters), say so in one sentence and offer the nearest change that works.
+   - If they say that a slide shows **"Too much text for one slide"**, its text does not fit even in the
+     smallest letters that the deck uses. Shorten that slide's text or its Jargon buster, or split the
+     concept in two.
    - Repeat Step 5, items 2–4, with the same file names. Then say what changed (one short line per
      change), ask them to reload the page, and ask the question above again.
 3. Keep going until they approve.
