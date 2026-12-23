@@ -438,7 +438,7 @@ TEMPLATE = """<!DOCTYPE html>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--stage);font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;color:var(--ink)}
 #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
-#deck{width:1280px;height:720px;position:relative;transform-origin:center center}
+#deck{flex:none;width:1280px;height:720px;position:relative;transform-origin:center center}
 .slide{position:absolute;inset:0;background:var(--paper);display:none;flex-direction:column;padding:56px 72px 0;border-radius:6px;box-shadow:0 10px 40px var(--shadow)}
 .slide.active{display:flex}
 .inner{flex:1;min-height:0;display:flex;flex-direction:column}
