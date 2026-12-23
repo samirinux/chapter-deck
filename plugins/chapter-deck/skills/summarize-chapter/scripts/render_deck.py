@@ -441,13 +441,15 @@ html,body{margin:0;height:100%;background:var(--stage);font-family:"Segoe UI",sy
 #deck{flex:none;width:1280px;height:720px;position:relative;transform-origin:center center}
 .slide{position:absolute;inset:0;background:var(--paper);display:none;flex-direction:column;padding:56px 72px 0;border-radius:6px;box-shadow:0 10px 40px var(--shadow)}
 .slide.active{display:flex}
+/* --fit: 1, or less on a part of a slide that fitText() shrinks */
+.measuring .slide{display:flex;visibility:hidden}
 .inner{flex:1;min-height:0;display:flex;flex-direction:column}
 .foot{height:48px;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
 .kicker{margin:0 0 10px;text-transform:uppercase;letter-spacing:.12em;font-size:14px;font-weight:700;color:var(--accent);display:flex;gap:16px;align-items:baseline}
 .kicker .src{color:var(--muted);letter-spacing:.04em;font-weight:600;text-transform:none}
 h1{font-family:Georgia,"Times New Roman",serif;font-size:60px;line-height:1.1;margin:0 0 24px}
 h1 .ct{color:var(--accent)}
-h2{font-family:Georgia,"Times New Roman",serif;font-size:38px;line-height:1.15;margin:0 0 14px}
+h2{font-family:Georgia,"Times New Roman",serif;font-size:calc(38px*var(--fit,1));line-height:1.15;margin:0 0 calc(14px*var(--fit,1))}
 h2.sub{font-size:24px;margin:28px 0 12px;color:var(--muted)}
 .title .inner{justify-content:center}
 .title .kicker{font-size:18px}
@@ -459,14 +461,14 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 .roadmap li{display:flex;gap:12px;align-items:center}
 .roadmap .n{flex:none;width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px}
 .cols{display:flex;gap:36px;flex:1;min-height:0}
-.main{flex:1;min-width:0;display:flex;flex-direction:column}
-.summary{font-size:22px;line-height:1.4;margin:0 0 14px;color:var(--summary);font-weight:600}
-.points{margin:0;padding-left:24px;font-size:20px;line-height:1.45}
-.points li{margin-bottom:8px}
+.main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.summary{font-size:calc(22px*var(--fit,1));line-height:1.4;margin:0 0 calc(14px*var(--fit,1));color:var(--summary);font-weight:600}
+.points{margin:0;padding-left:24px;font-size:calc(20px*var(--fit,1));line-height:1.45}
+.points li{margin-bottom:calc(8px*var(--fit,1))}
 .points li::marker{color:var(--accent)}
-.points.big{font-size:24px;line-height:1.5}
-.points.big li{margin-bottom:14px}
-.example,.why{margin-top:12px;font-size:17px;line-height:1.45;padding:10px 14px;border-radius:4px}
+.points.big{font-size:calc(24px*var(--fit,1));line-height:1.5}
+.points.big li{margin-bottom:calc(14px*var(--fit,1))}
+.example,.why{margin-top:calc(12px*var(--fit,1));font-size:calc(17px*var(--fit,1));line-height:1.45;padding:calc(10px*var(--fit,1)) 14px;border-radius:4px}
 .example{background:var(--example);font-style:italic}
 .why{background:var(--accent-soft)}
 .example b,.why b{display:block;font-style:normal;font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:2px}
@@ -475,25 +477,27 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 .jargon h3{margin:0 0 10px;font-size:18px;text-transform:uppercase;letter-spacing:.08em;display:flex;align-items:center;gap:10px}
 .jb-icon{width:26px;height:26px;border-radius:50%;background:var(--jb-line);color:var(--jb-icon-ink);display:inline-flex;align-items:center;justify-content:center;font-family:Georgia,serif;font-size:18px}
 .jargon dl{margin:0}
-.jb-entry{padding:8px 0;border-top:1px dashed var(--jb-line)}
+.jb-entry{padding:calc(8px*var(--fit,1)) 0;border-top:1px dashed var(--jb-line)}
 .jb-entry:first-child{border-top:0;padding-top:0}
-.jargon dt{font-weight:700;font-size:17px;color:var(--jb-term)}
-.jargon dd{margin:2px 0 0;font-size:15px;line-height:1.4}
+.jargon dt{font-weight:700;font-size:calc(17px*var(--fit,1));color:var(--jb-term)}
+.jargon dd{margin:2px 0 0;font-size:calc(15px*var(--fit,1));line-height:1.4}
 .analogy{display:block;margin-top:4px;font-style:italic}
-.howto{font-size:19px;line-height:1.45;max-width:1040px;margin-bottom:8px}
+.howto{font-size:calc(19px*var(--fit,1));line-height:1.45;max-width:1040px;margin-bottom:8px}
 .howto p{margin:0 0 14px}
-.index{display:flex;gap:16px;align-items:baseline;margin-top:10px;font-size:16px}
+.index{display:flex;gap:16px;align-items:baseline;margin-top:10px;font-size:calc(16px*var(--fit,1))}
 .index b{flex:0 0 160px;color:var(--muted)}
 .index span{display:flex;flex-wrap:wrap;gap:8px}
 .chip{font-style:normal;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:3px 12px;font-weight:600}
 .cards{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:16px;flex:1;min-height:0;padding-bottom:18px}
-.card{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:6px;padding:12px 16px;overflow:hidden;font-size:15px;line-height:1.4}
-.card h4{margin:0 0 4px;font-size:21px;font-family:Georgia,serif;color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:6px;padding:12px 16px;overflow:hidden;font-size:calc(15px*var(--fit,1));line-height:1.4}
+.card h4{margin:0 0 4px;font-size:calc(21px*var(--fit,1));font-family:Georgia,serif;color:var(--accent)}
 .card p{margin:4px 0}
-.card .meaning{font-size:17px;font-weight:600}
+.card .meaning{font-size:calc(17px*var(--fit,1));font-weight:600}
 .card .quote{color:var(--muted);font-style:italic}
 .card .quote b,.card .ex b{font-style:normal;color:var(--ink)}
 .card .note{font-size:13px;color:var(--muted)}
+.overfull{overflow-y:auto}
+.too-long{position:absolute;top:14px;right:72px;margin:0;padding:4px 12px;border:1px solid var(--jb-line);border-radius:4px;background:var(--jb);color:var(--jb-ink);font-size:14px}
 #nav{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:2}
 #nav button{background:var(--nav);color:#fff;border:0;border-radius:4px;padding:6px 12px;font-size:16px;cursor:pointer}
 #nav button:hover{background:var(--nav-hover)}
@@ -503,6 +507,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
   #stage{position:static;display:block}
   #deck{transform:none!important;width:auto;height:auto}
   #nav{display:none}
+  .overfull{overflow:hidden}
   .slide{display:flex!important;position:relative;width:1280px;height:720px;box-shadow:none;border-radius:0;break-after:page;page-break-after:always}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
@@ -520,6 +525,27 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
   var i=0;
   slides.forEach(function(s,n){s.querySelector('.num').textContent=(n+1)+' / '+slides.length;});
   function fit(){var k=Math.min(window.innerWidth/1300,window.innerHeight/740);deck.style.transform='scale('+k+')';}
+  // Shrink the text of a part that is too full, but keep it easy to read: at least 16px for the points of
+  // a slide and 13px in the boxes. If it still does not fit, let it scroll and say so on the slide.
+  // Slides are always 1280x720, so this is needed only once, for every window size and for printing.
+  var SMALLEST={main:.8,jargon:.87,card:.87,inner:.82};
+  function fitText(){
+    deck.classList.add('measuring');
+    slides.forEach(function(s){
+      var parts=s.querySelectorAll('.main,.jargon,.card');
+      [].forEach.call(parts.length?parts:s.querySelectorAll('.inner'),function(part){
+        var k=1,least=SMALLEST[part.classList[0]];
+        function tooTall(){return part.scrollHeight>part.clientHeight;}
+        while(tooTall()&&k>least){k=Math.max(least,k-.02);part.style.setProperty('--fit',k.toFixed(2));}
+        if(tooTall())part.classList.add('overfull');
+      });
+      if(!s.querySelector('.overfull'))return;
+      var note=document.createElement('p');note.className='too-long';
+      note.textContent='Too much text for one slide: some of it is hidden. Ask Claude to shorten it.';
+      s.appendChild(note);
+    });
+    deck.classList.remove('measuring');
+  }
   function show(n){i=Math.max(0,Math.min(slides.length-1,n));slides.forEach(function(s,m){s.classList.toggle('active',m===i);});
     if(location.hash!=='#'+(i+1))history.replaceState(null,'','#'+(i+1));}
   document.addEventListener('keydown',function(e){
@@ -532,7 +558,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
   document.getElementById('prev').onclick=function(){show(i-1);};
   document.getElementById('next').onclick=function(){show(i+1);};
   window.addEventListener('resize',fit);
-  fit();show((parseInt(location.hash.slice(1),10)||1)-1);
+  fitText();fit();show((parseInt(location.hash.slice(1),10)||1)-1);
 })();
 </script>
 </body>
