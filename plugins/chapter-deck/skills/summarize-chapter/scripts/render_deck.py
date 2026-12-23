@@ -25,6 +25,11 @@ MAX_POINTS = 5
 MAX_JARGON = 4
 MAX_POINT_CHARS = 170
 MAX_DEFINITION_CHARS = 200
+# How much text fits at the smallest size that the deck shrinks to (SMALLEST in the template), measured
+# in Chrome with a wide font (Verdana). Other fonts fit a little more.
+MAX_MAIN_CHARS = 1300  # beside a Jargon buster
+MAX_WIDE_CHARS = 1800  # on a slide without one
+MAX_BOX_CHARS = 700  # definitions and analogies in one Jargon buster
 EXPRESSION_TYPES = ("phrasal verb", "idiom")
 THEMES = ("dark", "light")
 DEFAULT_THEME = "dark"
@@ -141,17 +146,23 @@ def validate(spec: Any) -> tuple[dict[str, Any], Report]:
                     ),
                 }
             )
-        concepts.append(
-            {
-                "title": _req_str(c, "title", p, report),
-                "summary": _req_str(c, "summary", p, report),
-                "points": points,
-                "example": _opt_str(c, "example", p, report),
-                "why_it_matters": _opt_str(c, "why_it_matters", p, report),
-                "source": _opt_str(c, "source", p, report),
-                "jargon": jargon,
-            }
-        )
+        concept = {
+            "title": _req_str(c, "title", p, report),
+            "summary": _req_str(c, "summary", p, report),
+            "points": points,
+            "example": _opt_str(c, "example", p, report),
+            "why_it_matters": _opt_str(c, "why_it_matters", p, report),
+            "source": _opt_str(c, "source", p, report),
+            "jargon": jargon,
+        }
+        concepts.append(concept)
+        chars = sum(map(len, [concept["summary"], *points, concept["example"], concept["why_it_matters"]]))
+        limit = MAX_MAIN_CHARS if jargon else MAX_WIDE_CHARS
+        if chars > limit:
+            report.warnings.append(f"{p}: {chars} chars of text; more than {limit} does not fit on the slide")
+        chars = sum(len(j["definition"]) + len(j["analogy"]) for j in jargon)
+        if chars > MAX_BOX_CHARS:
+            report.warnings.append(f"{p}.jargon: {chars} chars in the box; more than {MAX_BOX_CHARS} does not fit")
 
     connections_in = spec.get("connections")
     connections = None
