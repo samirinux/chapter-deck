@@ -81,6 +81,25 @@ class ValidateTests(unittest.TestCase):
         self.assertIn("define it once", joined)
         self.assertIn("duplicate expression", joined)
 
+    def test_text_that_cannot_fit_warns(self):
+        s = minimal()
+        c = s["concepts"][0]
+        c.update(summary="s" * 160, points=["p" * 165] * 5, example="e" * 175, why_it_matters="w" * 140)  # 1300
+        c["jargon"] = [{"term": f"t{i}", "definition": "d" * 125, "analogy": "a" * 50} for i in range(4)]  # 700
+        self.assertEqual(rd.validate(s)[1].warnings, [])
+        c["summary"] += "s"
+        c["jargon"][0]["analogy"] += "a"
+        joined = "\n".join(rd.validate(s)[1].warnings)
+        self.assertIn("concepts[0]: 1301 chars", joined)
+        self.assertIn("concepts[0].jargon: 701 chars", joined)
+
+    def test_a_slide_without_a_jargon_box_holds_more_text(self):
+        s = minimal()
+        s["concepts"][0].update(summary="s", points=["p" * 165] * 5, example="e" * 500, why_it_matters="w" * 474)  # 1800
+        self.assertEqual(rd.validate(s)[1].warnings, [])
+        s["concepts"][0]["summary"] = "ss"
+        self.assertIn("concepts[0]: 1801 chars", "\n".join(rd.validate(s)[1].warnings))
+
     def test_analogy_leading_like_is_stripped(self):
         s = minimal()
         s["concepts"][0]["jargon"] = [
