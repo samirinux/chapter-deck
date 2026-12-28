@@ -28,12 +28,18 @@ CHROME = next(filter(None, map(shutil.which, (
 PROBE = r"""<pre id="probe"></pre><script>(function(){
   var cards=[].slice.call(document.querySelectorAll('.card')),steps={},printed=0;
   window.print=function(){printed++;};
+  // Without the animation, a turned card is in its final position at once.
+  var still=document.createElement('style');still.textContent='*{transition:none!important}';
+  document.head.appendChild(still);
+  // The faces that the reader can see: a face that is turned away has a transform.
+  function facing(c){return ['front','back'].filter(function(f){
+    return getComputedStyle(c.querySelector('.'+f)).transform==='none';});}
   function byId(id){return document.getElementById(id);}
   function shown(){return cards.filter(function(c){return getComputedStyle(c).display!=='none';});}
   function record(name,more){
     var on=shown(),c=on[0];
     steps[name]=Object.assign({shown:on.map(function(x){return cards.indexOf(x)+1;}),
-      flipped:c?c.classList.contains('flipped'):null,
+      flipped:c?c.classList.contains('flipped'):null,facing:c?facing(c):null,
       frontHidden:c?c.querySelector('.front').getAttribute('aria-hidden'):null,
       backHidden:c?c.querySelector('.back').getAttribute('aria-hidden'):null,
       count:byId('count').textContent,hash:location.hash,theme:document.documentElement.dataset.theme,
@@ -51,15 +57,16 @@ PROBE = r"""<pre id="probe"></pre><script>(function(){
   [].forEach.call(document.body.querySelectorAll('*'),function(e){
     var own=[].some.call(e.childNodes,function(n){return n.nodeType===3&&n.textContent.trim();});
     if(own&&!e.closest('script,#probe'))sizes.push(parseFloat(getComputedStyle(e).fontSize));});
-  var faces=[],cut=0;
-  cards.forEach(function(c){
+  var cut=0;
+  function measureFaces(){var faces=[];cards.forEach(function(c){
     if(getComputedStyle(c).display==='none')return;
     var pair=['.front','.back'].map(function(q){
       var f=c.querySelector(q),s=getComputedStyle(f);
       cut=Math.max(cut,f.scrollHeight-f.clientHeight,f.scrollWidth-f.clientWidth);
       return {box:box(f),visibility:s.visibility,display:s.display,transform:s.transform,
         backface:s.backfaceVisibility};});
-    faces.push({card:box(c),front:pair[0],back:pair[1]});});
+    faces.push({card:box(c),front:pair[0],back:pair[1]});});return faces;}
+  var faces=measureFaces();
   var layout={js:document.documentElement.classList.contains('js'),smallest:Math.min.apply(null,sizes),cut:cut,
     faces:faces,nav:getComputedStyle(byId('nav')).display,
     sideways:document.documentElement.scrollWidth-document.documentElement.clientWidth};
@@ -80,6 +87,7 @@ PROBE = r"""<pre id="probe"></pre><script>(function(){
       var down=new MouseEvent('mousedown',{bubbles:true,cancelable:true});
       record('mousedown_'+id,{free:byId(id).dispatchEvent(down)});});
   }
+  if(layout.js){key(' ');layout.turnedFaces=measureFaces();}
   byId('probe').textContent=JSON.stringify({steps:steps,layout:layout});
 })();</script></body>"""
 
@@ -141,6 +149,7 @@ class CardPageTests(unittest.TestCase):
     def assert_card(self, name: str, number: int, back: bool = False, run: str = "normal"):
         step = self.step(name, run)
         self.assertEqual((step["shown"], step["count"], step["flipped"]), ([number], f"{number} / 5", back), name)
+        self.assertEqual(step["facing"], ["back" if back else "front"], name)
 
     def test_it_starts_on_the_front_of_card_1(self):
         self.assert_card("start", 1)
@@ -229,8 +238,8 @@ class CardPageTests(unittest.TestCase):
         for name, run in self.runs.items():
             self.assertGreaterEqual(run["layout"]["smallest"], 16, name)
 
-    def assert_both_sides_of_every_card(self, run: str):
-        faces = self.runs[run]["layout"]["faces"]
+    def assert_both_sides_of_every_card(self, run: str, measured: str = "faces"):
+        faces = self.runs[run]["layout"][measured]
         self.assertEqual(len(faces), 5, run)
         for n, pair in enumerate(faces, start=1):
             front, back = pair["front"], pair["back"]
@@ -243,6 +252,9 @@ class CardPageTests(unittest.TestCase):
     def test_print_shows_both_sides_of_every_card_and_no_buttons(self):
         self.assert_both_sides_of_every_card("print")
         self.assertEqual(self.runs["print"]["layout"]["nav"], "none")
+
+    def test_print_shows_both_sides_of_a_card_that_is_turned(self):
+        self.assert_both_sides_of_every_card("print", "turnedFaces")
 
     def test_without_the_script_both_sides_of_every_card_show(self):
         self.assertFalse(self.runs["noscript"]["layout"]["js"])

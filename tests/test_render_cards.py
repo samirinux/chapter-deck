@@ -161,6 +161,12 @@ class RenderTests(unittest.TestCase):
         self.assertIn("&lt;script&gt;", out)
         self.assertIn("a &lt; b &amp; c", out)
 
+    def test_every_field_is_escaped(self):
+        bad = "<i>x</i>"
+        spec = minimal(card(expression=bad, meaning=bad, in_chapter=bad, example=bad, note=bad))
+        spec["book"].update(title=bad, author=bad, chapter_number=bad, chapter_title=bad)
+        self.assertNotIn(bad, self.render(spec))
+
     def test_one_card_per_entry_with_both_faces(self):
         out = self.render(minimal(card(), card(expression="pile up")))
         for needle in ('<article class="card"', 'class="face front"', 'class="face back"'):
@@ -235,6 +241,12 @@ class CliTests(unittest.TestCase):
         unchecked = self.run_cli(SAMPLE, "--check")
         self.assertEqual(unchecked.stdout.strip(),
                          "ok: 16 cards (7 phrasal verbs, 9 idioms); quotes NOT checked (no --source)")
+
+    def test_an_invented_quote_fails_the_check(self):
+        spec = self.write("a.cards.json", minimal(card(in_chapter="This is not in the chapter.")))
+        done = self.run_cli(spec, "--check", "--source", CHAPTER)
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertIn("error: cards[0].in_chapter: not in the source", done.stderr)
 
     def test_check_writes_nothing(self):
         spec = self.write("a.cards.json", minimal())
