@@ -1,0 +1,126 @@
+{
+  "book": {
+    "title": "Systems That Hold Up",
+    "author": "Sample chapter for the chapter-deck plugin",
+    "chapter_number": "4",
+    "chapter_title": "Caching",
+    "source": "../summarize-chapter/examples/sample-chapter.md"
+  },
+  "cards": [
+    {
+      "expression": "look up",
+      "type": "phrasal verb",
+      "meaning": "To search for a piece of information.",
+      "in_chapter": "a place where you keep recent answers so you can **look them up** quickly",
+      "example": "I **looked up** the word in a dictionary.",
+      "note": "Separable: look the word up / look it up."
+    },
+    {
+      "expression": "fall back on",
+      "type": "phrasal verb",
+      "meaning": "To use something else because your first choice did not work.",
+      "in_chapter": "the application has to **fall back on** the slower source",
+      "example": "When the Wi-Fi stopped, we **fell back on** mobile data."
+    },
+    {
+      "expression": "set up",
+      "type": "phrasal verb",
+      "meaning": "To prepare something so it is ready to use.",
+      "in_chapter": "It is easy to **set up**",
+      "example": "She **set up** a new laptop for the team."
+    },
+    {
+      "expression": "throw away",
+      "type": "phrasal verb",
+      "meaning": "To remove something because you do not need it any more.",
+      "in_chapter": "which **throws away** the entry that has gone unused for the longest time",
+      "example": "**Throw away** the old notes."
+    },
+    {
+      "expression": "run out of",
+      "type": "phrasal verb",
+      "meaning": "To have no more of something left.",
+      "in_chapter": "the cache will **run out of** space",
+      "example": "We **ran out of** coffee."
+    },
+    {
+      "expression": "pile up",
+      "type": "phrasal verb",
+      "meaning": "To increase in number and collect in one place, often more than you can handle.",
+      "in_chapter": "Requests **pile up**, the database slows down",
+      "example": "Emails **piled up** while I was on holiday."
+    },
+    {
+      "expression": "bring down",
+      "type": "phrasal verb",
+      "meaning": "To make a system stop working; to make something fail.",
+      "in_chapter": "can **bring a system down** when it fails",
+      "example": "A power cut **brought the website down**.",
+      "note": "Separable: bring a system down / bring it down."
+    },
+    {
+      "expression": "low-hanging fruit",
+      "type": "idiom",
+      "meaning": "The easiest tasks that give a good result.",
+      "in_chapter": "it is usually the **low-hanging fruit** of performance work",
+      "example": "Fixing typos is the **low-hanging fruit** of editing."
+    },
+    {
+      "expression": "rule of thumb",
+      "type": "idiom",
+      "meaning": "A simple, practical guide; not an exact rule.",
+      "in_chapter": "A useful **rule of thumb**",
+      "example": "As a **rule of thumb**, save your work every ten minutes."
+    },
+    {
+      "expression": "silver bullet",
+      "type": "idiom",
+      "meaning": "A simple solution that fixes a hard problem completely. Usually used to say that one does not exist.",
+      "in_chapter": "Neither pattern is a **silver bullet**",
+      "example": "More staff is not a **silver bullet** for late projects."
+    },
+    {
+      "expression": "the elephant in the room",
+      "type": "idiom",
+      "meaning": "A big, obvious problem that people avoid talking about.",
+      "in_chapter": "Here is **the elephant in the room**: a cache can lie",
+      "example": "The budget was **the elephant in the room** at the meeting."
+    },
+    {
+      "expression": "cut corners",
+      "type": "idiom",
+      "meaning": "To do something badly or cheaply to save time or effort.",
+      "in_chapter": "Teams under pressure often **cut corners** here",
+      "example": "Don't **cut corners** on safety checks."
+    },
+    {
+      "expression": "hope for the best",
+      "type": "idiom",
+      "meaning": "To hope a situation ends well when you cannot control it, often after doing too little.",
+      "in_chapter": "setting a very long TTL and **hoping for the best**",
+      "example": "We sent the file late and **hoped for the best**."
+    },
+    {
+      "expression": "it works until it doesn't",
+      "type": "idiom",
+      "meaning": "Something seems fine now but will fail one day, often suddenly.",
+      "in_chapter": "**It works until it doesn't**.",
+      "example": "Skipping backups **works until it doesn't**.",
+      "note": "Informal, a little ironic."
+    },
+    {
+      "expression": "a double-edged sword",
+      "type": "idiom",
+      "meaning": "Something that has both good and bad effects.",
+      "in_chapter": "Caching is **a double-edged sword**",
+      "example": "Fame can be **a double-edged sword**."
+    },
+    {
+      "expression": "sooner or later",
+      "type": "idiom",
+      "meaning": "At some time in the future; it will certainly happen.",
+      "in_chapter": "**sooner or later** the cache will run out of space",
+      "example": "**Sooner or later** you will need a new phone."
+    }
+  ]
+}
