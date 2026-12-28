@@ -35,12 +35,12 @@ PROBE = """<pre id="probe"></pre><script>(function(){
       for(var a=e.parentElement;a!==s;a=a.parentElement)
         if(getComputedStyle(a).overflowY!=='visible')b=Math.min(b,a.getBoundingClientRect().bottom);
       low=Math.max(low,b);});
-    ['h2','.summary','.points li','.example','.why','.jargon dt','.jargon dd','.card p','.howto','.chip'].forEach(function(q){
+    ['h2','.summary','.points li','.example','.why','.jargon dt','.jargon dd'].forEach(function(q){
       var all=[].map.call(s.querySelectorAll(q),function(e){return parseFloat(getComputedStyle(e).fontSize);});
       if(all.length)sizes[q]=Math.min.apply(null,all);});
     var note=s.querySelector('.too-long'),row={label:s.getAttribute('aria-label'),width:s.offsetWidth,
       over:Math.round((low-s.querySelector('.foot').getBoundingClientRect().top)/k),
-      hidden:Math.max.apply(null,[0].concat([].map.call(s.querySelectorAll('.inner,.main,.jargon,.card'),
+      hidden:Math.max.apply(null,[0].concat([].map.call(s.querySelectorAll('.inner,.main,.jargon'),
         function(b){return b.scrollHeight-b.clientHeight;}))),
       note:note?note.textContent:'',sizes:sizes};
     key('ArrowRight');
@@ -82,8 +82,6 @@ FULL = {
     ],
     "connections": {"points": [text(169)] * 5},
     "takeaways": [text(169)] * 5,
-    "appendix": [{"expression": f"look forward to seeing {n}", "type": "idiom", "meaning": text(120),
-                  "in_chapter": text(150), "example": text(80), "note": text(80)} for n in range(30)],
 }
 
 

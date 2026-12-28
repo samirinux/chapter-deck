@@ -4,6 +4,7 @@ import copy
 import html
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -28,10 +29,12 @@ def minimal() -> dict:
         "big_idea": "Idea.",
         "concepts": [{"title": "T", "summary": "S", "points": ["p"]}],
         "takeaways": ["t"],
-        "appendix": [
-            {"expression": "set up", "type": "phrasal verb", "meaning": "m", "example": "e"},
-        ],
     }
+
+
+def old_entry(**over) -> dict:
+    """An appendix entry, as decks had it before 0.7.0."""
+    return {"expression": "set up", "type": "phrasal verb", "meaning": "m", "example": "e", **over}
 
 
 class ValidateTests(unittest.TestCase):
@@ -40,24 +43,11 @@ class ValidateTests(unittest.TestCase):
         self.assertEqual(report.errors, [])
 
     def test_missing_required_fields_are_all_reported(self):
-        _, report = rd.validate({"book": {}, "concepts": [{}], "appendix": [{}]})
+        _, report = rd.validate({"book": {}, "concepts": [{}]})
         joined = "\n".join(report.errors)
         for needle in ("book.title", "book.chapter_title", "big_idea", "concepts[0].points",
-                       "concepts[0].title", "takeaways", "appendix[0].expression", "appendix[0].type"):
+                       "concepts[0].title", "takeaways"):
             self.assertIn(needle, joined)
-
-    def test_appendix_type_must_be_known(self):
-        s = minimal()
-        s["appendix"][0]["type"] = "proverb"
-        _, report = rd.validate(s)
-        self.assertTrue(any("appendix[0].type" in e for e in report.errors))
-
-    def test_appendix_type_is_case_insensitive(self):
-        s = minimal()
-        s["appendix"][0]["type"] = "Phrasal Verb"
-        norm, report = rd.validate(s)
-        self.assertEqual(report.errors, [])
-        self.assertEqual(norm["appendix"][0]["type"], "phrasal verb")
 
     def test_numeric_chapter_number_is_accepted(self):
         s = minimal()
@@ -72,14 +62,12 @@ class ValidateTests(unittest.TestCase):
         s["concepts"][0]["jargon"] = [{"term": f"t{i}", "definition": "d"} for i in range(5)]
         s["concepts"].append({"title": "T2", "summary": "S", "points": ["p"],
                               "jargon": [{"term": "T0", "definition": "again"}]})
-        s["appendix"].append(dict(s["appendix"][0]))
         _, report = rd.validate(s)
         self.assertEqual(report.errors, [])
         joined = "\n".join(report.warnings)
         self.assertIn("6 points", joined)
         self.assertIn("5 terms", joined)
         self.assertIn("define it once", joined)
-        self.assertIn("duplicate expression", joined)
 
     def test_text_that_cannot_fit_warns(self):
         s = minimal()
@@ -111,13 +99,6 @@ class ValidateTests(unittest.TestCase):
         got = [j["analogy"] for j in norm["concepts"][0]["jargon"]]
         self.assertEqual(got, ["a coin dropped in the sea", "a library", "likely story"])
 
-    def test_empty_appendix_warns_not_errors(self):
-        s = minimal()
-        s["appendix"] = []
-        _, report = rd.validate(s)
-        self.assertEqual(report.errors, [])
-        self.assertTrue(any("appendix: empty" in w for w in report.warnings))
-
 
 class RenderTests(unittest.TestCase):
     def render(self, s):
@@ -147,18 +128,6 @@ class RenderTests(unittest.TestCase):
         out = rd.mark_terms('<a title="cache">caches are fast</a>', ["cache"], set())
         self.assertIn('title="cache"', out)
         self.assertIn('<span class="term">caches</span>', out)
-
-    def test_appendix_is_grouped_and_paginated(self):
-        s = minimal()
-        s["appendix"] = (
-            [{"expression": f"idiom {i}", "type": "idiom", "meaning": "m", "example": "e"} for i in range(5)]
-            + [{"expression": f"verb {i}", "type": "phrasal verb", "meaning": "m", "example": "e"} for i in range(2)]
-        )
-        out = self.render(s)
-        self.assertIn("Idioms (1/2)", out)
-        self.assertIn("Idioms (2/2)", out)
-        self.assertIn(">Phrasal verbs</h2>", out)
-        self.assertLess(out.index(">Phrasal verbs</h2>"), out.index("Idioms (1/2)"))
 
     def test_theme_defaults_to_dark(self):
         self.assertIn('data-theme="dark"', self.render(minimal()))
@@ -195,17 +164,33 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(report.errors, [])
         self.assertEqual(report.warnings, [])
         out = rd.render(norm)
-        self.assertEqual(out.count('<section class="slide'), 16)
+        self.assertEqual(out.count('<section class="slide'), 10)
 
 
-class SampleFidelityTests(unittest.TestCase):
-    """The sample is the skill's worked example: its quotes must be verbatim."""
+class OldDeckTests(unittest.TestCase):
+    """Decks made before 0.7.0 have an appendix. They still render, without it."""
 
-    def test_in_chapter_quotes_are_verbatim(self):
-        chapter = " ".join(CHAPTER.read_text().split()).replace("*", "")
-        for e in json.loads(SAMPLE.read_text())["appendix"]:
-            if e.get("in_chapter"):
-                self.assertIn(e["in_chapter"], chapter, e["expression"])
+    def old(self, appendix) -> dict:
+        return minimal() | {"appendix": appendix}
+
+    def test_the_appendix_gets_one_note_and_nothing_else(self):
+        norm, report = rd.validate(self.old([old_entry(), old_entry(type="proverb")]))
+        self.assertEqual((report.errors, report.warnings), ([], []))
+        [note] = report.notes
+        self.assertTrue(note.startswith("appendix: this deck was made before version 0.7.0."), note)
+        for needle in ("Its 2 phrasal verbs and idioms", "no longer shown", "Leave the field in the spec",
+                       "/chapter-deck:phrases-chapter"):
+            self.assertIn(needle, note)
+        self.assertEqual(rd.render(norm), rd.render(rd.validate(minimal())[0]))
+
+    def test_an_empty_or_odd_appendix_gets_no_note(self):
+        for appendix in ([], None, "x", {}, 3):
+            report = rd.validate(self.old(appendix))[1]
+            self.assertEqual((report.errors, report.warnings, report.notes), ([], [], []), appendix)
+
+    def test_the_template_has_no_styles_of_the_appendix(self):
+        for needle in (".card", ".chip", ".howto", ".index{", "card:"):
+            self.assertNotIn(needle, rd.TEMPLATE)
 
 
 class EvalDeckFixtureTests(unittest.TestCase):
@@ -233,7 +218,7 @@ class EvalDeckFixtureTests(unittest.TestCase):
     def test_fixture_quotes_are_verbatim(self):
         for deck in self.decks():
             chapter = " ".join(self.chapter_for(deck).read_text().split()).replace("*", "")
-            for e in json.loads(deck.read_text())["appendix"]:
+            for e in json.loads(deck.read_text()).get("appendix", []):
                 if e.get("in_chapter"):
                     self.assertIn(e["in_chapter"], chapter, f"{deck}: {e['expression']}")
 
@@ -244,6 +229,14 @@ class EvalDeckFixtureTests(unittest.TestCase):
             page = html_file.read_text()
             for c in json.loads(deck.read_text())["concepts"]:
                 self.assertIn(html.escape(c["title"]), page, f"{html_file}: {c['title']}")
+
+    def test_only_the_old_deck_still_has_an_appendix(self):
+        for deck in self.decks():
+            old = deck.parents[2].name == "deck-old-appendix-offers-cards"
+            entries = json.loads(deck.read_text()).get("appendix", [])
+            self.assertEqual(len(entries), 6 if old else 0, str(deck))
+            page = deck.with_suffix("").with_suffix(".html").read_text()
+            self.assertEqual('class="slide appendix' in page, old, str(deck))
 
 
 class CliTests(unittest.TestCase):
@@ -267,6 +260,19 @@ class CliTests(unittest.TestCase):
             self.assertIn('data-theme="light"', out.read_text())
             self.assertNotEqual(self.run_cli(str(SAMPLE), "--theme", "neon").returncode, 0)
 
+    def test_check_prints_the_note_of_an_old_deck_and_counts_jargon_terms(self):
+        with tempfile.TemporaryDirectory() as d:
+            spec = minimal() | {"appendix": [old_entry()]}
+            spec["concepts"][0]["jargon"] = [{"term": "a", "definition": "d"}, {"term": "b", "definition": "d"}]
+            p = Path(d) / "old.deck.json"
+            p.write_text(json.dumps(spec))
+            check = self.run_cli(str(p), "--check")
+            self.assertEqual((check.returncode, check.stdout.strip()), (0, "ok: 1 concepts, 2 jargon terms"))
+            self.assertIn("note: appendix:", check.stderr)
+            made = self.run_cli(str(p))
+            self.assertEqual(made.returncode, 0, made.stderr)
+            self.assertIn("note: appendix:", made.stderr)
+
     def test_invalid_spec_exits_1(self):
         with tempfile.TemporaryDirectory() as d:
             bad = copy.deepcopy(minimal())
@@ -282,6 +288,40 @@ class CliTests(unittest.TestCase):
             p = Path(d) / "x.json"
             p.write_text("{not json")
             self.assertEqual(self.run_cli(str(p)).returncode, 2)
+
+
+class SkillDocTests(unittest.TestCase):
+    """summarize-chapter no longer collects phrasal verbs and idioms."""
+
+    def read(self, name: str) -> str:
+        return (SKILL / name).read_text("utf-8")
+
+    def test_the_steps_are_numbered_1_to_5(self):
+        skill = self.read("SKILL.md")
+        self.assertEqual(re.findall(r"^## Step (\d)", skill, re.M), ["1", "2", "3", "4", "5"])
+        numbers = {int(n) for n in re.findall(r"Steps? (\d)", skill)} | {int(n) for n in re.findall(r"Steps? \d[–-](\d)", skill)}
+        self.assertLessEqual(numbers, {1, 2, 3, 4, 5})
+
+    def test_no_step_collects_expressions(self):
+        skill = self.read("SKILL.md")
+        for gone in ("Appendix of phrasal verbs", "in_chapter", "appendix entries", "in the appendix"):
+            self.assertNotIn(gone, skill)
+
+    def test_its_own_slide_text_still_has_plain_english(self):
+        skill = " ".join(self.read("SKILL.md").split())
+        self.assertIn("**Don't use idioms or phrasal verbs in your own text.**", skill)
+
+    def test_it_says_what_to_do_with_an_old_deck(self):
+        skill = " ".join(self.read("SKILL.md").split())
+        [rule] = re.findall(r"\*\*A deck made before version 0\.7\.0\*\*.*?(?= - |$| 3\. )", skill)
+        for needle in ("appendix", "note:", "Leave the field in the spec", "/chapter-deck:phrases-chapter",
+                       "only if the reader asks"):
+            self.assertIn(needle, rule)
+
+    def test_the_schema_has_no_appendix_field(self):
+        schema = self.read("references/deck-schema.md")
+        fields = schema.split("```jsonc", 1)[1].split("```", 1)[0]
+        self.assertNotIn("appendix", fields)
 
 
 if __name__ == "__main__":
