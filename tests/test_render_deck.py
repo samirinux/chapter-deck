@@ -167,6 +167,98 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(out.count('<section class="slide'), 10)
 
 
+class ValidatorErrorTests(unittest.TestCase):
+    """Each error the validator reports for a wrong type, so that a bad spec never crashes the renderer."""
+
+    def errors(self, spec) -> str:
+        return "\n".join(rd.validate(spec)[1].errors)
+
+    def warnings(self, spec) -> str:
+        return "\n".join(rd.validate(spec)[1].warnings)
+
+    def test_a_spec_that_is_not_an_object(self):
+        self.assertEqual(rd.validate([])[1].errors, ["root: must be a JSON object"])
+
+    def test_book_must_be_an_object(self):
+        s = minimal()
+        s["book"] = "x"
+        self.assertIn("book: required object", self.errors(s))
+
+    def test_an_optional_text_must_be_a_string(self):
+        s = minimal()
+        s["book"]["author"] = 5
+        self.assertIn("book.author: must be a string if present", self.errors(s))
+
+    def test_concepts_must_be_a_non_empty_list(self):
+        for value in ([], "x", None):
+            s = minimal()
+            s["concepts"] = value
+            self.assertIn("concepts: required non-empty list", self.errors(s), value)
+
+    def test_nine_concepts_warn(self):
+        s = minimal()
+        s["concepts"] = [copy.deepcopy(s["concepts"][0]) for _ in range(9)]
+        self.assertIn("concepts: 9 concepts", self.warnings(s))
+
+    def test_a_concept_must_be_an_object(self):
+        s = minimal()
+        s["concepts"] = ["x"]
+        self.assertIn("concepts[0]: must be an object", self.errors(s))
+
+    def test_points_must_be_a_non_empty_list_of_strings(self):
+        for value, message in (("x", "must be a list of non-empty strings"),
+                               (["", "p"], "must be a list of non-empty strings"),
+                               ([], "must not be empty")):
+            s = minimal()
+            s["concepts"][0]["points"] = value
+            self.assertIn(f"concepts[0].points: {message}", self.errors(s), value)
+
+    def test_missing_points_are_reported(self):
+        s = minimal()
+        del s["concepts"][0]["points"]
+        self.assertIn("concepts[0].points: required list of strings", self.errors(s))
+
+    def test_an_optional_string_list_may_be_missing(self):
+        # Every caller asks for a required list. The helper still handles the optional case.
+        report = rd.Report()
+        self.assertEqual(rd._str_list({}, "points", "p", report, required=False), [])
+        self.assertEqual(report.errors, [])
+
+    def test_a_long_point_warns(self):
+        s = minimal()
+        s["concepts"][0]["points"] = ["p" * (rd.MAX_POINT_CHARS + 1)]
+        self.assertIn("concepts[0].points[0]:", self.warnings(s))
+
+    def test_jargon_must_be_a_list_and_its_items_objects(self):
+        s = minimal()
+        s["concepts"][0]["jargon"] = "x"
+        self.assertIn("concepts[0].jargon: must be a list", self.errors(s))
+        s["concepts"][0]["jargon"] = ["x"]
+        self.assertIn("concepts[0].jargon[0]: must be an object", self.errors(s))
+
+    def test_a_long_definition_warns(self):
+        s = minimal()
+        s["concepts"][0]["jargon"] = [{"term": "t", "definition": "d" * (rd.MAX_DEFINITION_CHARS + 1)}]
+        self.assertIn("concepts[0].jargon[0].definition:", self.warnings(s))
+
+    def test_connections_must_be_an_object(self):
+        s = minimal()
+        s["connections"] = "x"
+        self.assertIn("connections: must be an object if present", self.errors(s))
+
+    def test_takeaways_must_be_a_list_of_strings(self):
+        s = minimal()
+        s["takeaways"] = [1]
+        self.assertIn("root.takeaways: must be a list of non-empty strings", self.errors(s))
+        s["takeaways"] = []
+        self.assertIn("root.takeaways: must not be empty", self.errors(s))
+
+    def test_a_theme_must_be_known(self):
+        s = minimal()
+        s["theme"] = "neon"
+        self.assertIn("theme: must be one of dark, light (got 'neon')", self.errors(s))
+
+
 class OldDeckTests(unittest.TestCase):
     """Decks made before 0.7.0 have an appendix. They still render, without it."""
 
