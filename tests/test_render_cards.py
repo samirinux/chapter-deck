@@ -1,0 +1,373 @@
+"""Tests for plugins/chapter-deck/skills/phrases-chapter."""
+
+import contextlib
+import importlib.util
+import io
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SKILLS = Path(__file__).resolve().parents[1] / "plugins/chapter-deck/skills"
+SKILL = SKILLS / "phrases-chapter"
+SCRIPT = SKILL / "scripts/render_cards.py"
+SAMPLE = SKILL / "examples/sample-cards.json"
+CHAPTER = SKILLS / "summarize-chapter/examples/sample-chapter.md"
+EVALS = Path(__file__).resolve().parent / "evals"
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+rc = load("render_cards", SCRIPT)
+rd = load("render_deck", SKILLS / "summarize-chapter/scripts/render_deck.py")
+practice = load("practice", SKILLS / "practice-chapter/scripts/practice.py")
+labs = load("labs", SKILLS / "lab-chapter/scripts/labs.py")
+
+
+def card(**over) -> dict:
+    entry = {"expression": "set up", "type": "phrasal verb", "meaning": "To make ready.",
+             "in_chapter": "It is easy to **set up**", "example": "We **set up** a desk."}
+    entry.update(over)
+    return entry
+
+
+def minimal(*cards: dict) -> dict:
+    return {"book": {"title": "B", "chapter_title": "C", "source": "c.md"}, "cards": list(cards) or [card()]}
+
+
+class ValidateTests(unittest.TestCase):
+    def report(self, spec, source=None):
+        return rc.validate(spec, source)[1]
+
+    def test_minimal_spec_is_valid(self):
+        report = self.report(minimal())
+        self.assertEqual((report.errors, report.warnings), ([], []))
+
+    def test_missing_required_fields_are_all_reported(self):
+        errors = self.report({"book": {}, "cards": [{}]}).errors
+        for needle in ("book.title", "book.chapter_title", "book.source", "cards[0].expression", "cards[0].type",
+                       "cards[0].meaning", "cards[0].in_chapter", "cards[0].example"):
+            self.assertIn(f"{needle}: required non-empty string", errors)
+
+    def test_wrong_types_are_errors_not_crashes(self):
+        self.assertEqual(self.report([]).errors, ["root: must be a JSON object"])
+        self.assertIn("book: required object", self.report({"book": "x", "cards": [card()]}).errors)
+        self.assertIn("cards: required non-empty list", self.report(minimal() | {"cards": "x"}).errors)
+        self.assertIn("cards[0]: must be an object", self.report(minimal() | {"cards": ["x"]}).errors)
+        self.assertIn("cards[0].note: must be a string if present", self.report(minimal(card(note=5))).errors)
+        self.assertIn("cards[0].expression: required non-empty string",
+                      self.report(minimal(card(expression=5))).errors)
+        spec = minimal()
+        spec["book"]["author"] = 5
+        self.assertIn("book.author: must be a string if present", self.report(spec).errors)
+
+    def test_cards_must_not_be_empty(self):
+        self.assertIn("cards: required non-empty list", self.report(minimal() | {"cards": []}).errors)
+
+    def test_type_must_be_known_and_ignores_case(self):
+        self.assertIn("cards[0].type: must be one of phrasal verb, idiom (got 'proverb')",
+                      self.report(minimal(card(type="proverb"))).errors)
+        norm, report = rc.validate(minimal(card(type="Phrasal Verb")))
+        self.assertEqual(report.errors, [])
+        self.assertEqual(norm["cards"][0]["type"], "phrasal verb")
+
+    def test_numeric_chapter_number_is_accepted(self):
+        spec = minimal()
+        spec["book"]["chapter_number"] = 4
+        norm, report = rc.validate(spec)
+        self.assertEqual(report.errors, [])
+        self.assertEqual(norm["book"]["chapter_number"], "4")
+
+    def test_a_duplicate_expression_warns(self):
+        report = self.report(minimal(card(), card(expression="Set Up")))
+        self.assertEqual(report.errors, [])
+        self.assertEqual(report.warnings, ["cards[1]: duplicate expression 'Set Up'"])
+
+    def test_more_than_30_cards_warns(self):
+        cards = [card(expression=f"expression {i}") for i in range(31)]
+        self.assertEqual(self.report(minimal(*cards[:30])).warnings, [])
+        self.assertEqual(self.report(minimal(*cards)).warnings,
+                         ["cards: 31 cards; keep about 30, the ones that matter most"])
+
+    def test_a_long_quote_warns(self):
+        self.assertEqual(self.report(minimal(card(in_chapter="word " * 30))).warnings, [])
+        self.assertEqual(self.report(minimal(card(in_chapter="word " * 31))).warnings,
+                         ["cards[0].in_chapter: 31 words; keep it under about 25"])
+
+    def test_a_long_meaning_or_example_warns(self):
+        self.assertEqual(self.report(minimal(card(meaning="m" * 160, example="e" * 160))).warnings, [])
+        self.assertEqual(self.report(minimal(card(meaning="m" * 161, example="e" * 161))).warnings,
+                         ["cards[0].meaning: 161 chars; one short sentence, under 160",
+                          "cards[0].example: 161 chars; one short sentence, under 160"])
+
+    def test_unknown_theme_is_an_error(self):
+        self.assertIn("theme: must be one of dark, light (got 'neon')",
+                      self.report(minimal() | {"theme": "neon"}).errors)
+
+
+class SourceTests(unittest.TestCase):
+    def test_an_invented_quote_is_an_error(self):
+        quote = "This sentence is long enough to be cut, and it is not in the chapter at all."
+        report = rc.validate(minimal(card(in_chapter=quote)), "It is easy to set up.")[1]
+        self.assertEqual(report.errors, [f"cards[0].in_chapter: not in the source: {quote[:60]!r}"])
+
+    def test_a_quote_survives_line_breaks_bold_and_curly_quotes(self):
+        source = "It is easy to\n*set* up, she said: \u201cit\u2019s ne-\nver hard\u201d."
+        quote = 'It is easy to **set up**, she said: "it\'s never hard".'
+        self.assertEqual(rc.validate(minimal(card(in_chapter=quote)), source)[1].errors, [])
+
+    def test_an_example_copied_from_the_chapter_warns(self):
+        source = "It is easy to set up. It only stores data."
+        report = rc.validate(minimal(card(example="It only **stores** data.")), source)[1]
+        self.assertEqual(report.warnings, ["cards[0].example: this sentence is in the chapter; write a new one"])
+
+    def test_without_a_source_nothing_is_compared(self):
+        report = rc.validate(minimal(card(in_chapter="Never written anywhere.")))[1]
+        self.assertEqual((report.errors, report.warnings), ([], []))
+
+    def test_flatten_is_the_same_in_all_three_scripts(self):
+        for sample in ("A \u2018B\u2019 \u201cC\u201d", "soft\u00adhyphen \u2013 and \u2014 dash", "line-\nend",
+                       "**bold** _it_ `code`", "  Two\n\nParagraphs  ", "Stra\u00dfe"):
+            self.assertEqual(rc.flatten(sample), practice.flatten(sample), sample)
+            self.assertEqual(rc.flatten(sample), labs.flatten(sample), sample)
+
+    def test_inline_is_the_same_as_in_the_deck_renderer(self):
+        for sample in ("**a** *b*", "2 * 3 * 4", "<b> & \"c\"", "**look** them **up**", "a*b*c"):
+            self.assertEqual(rc.inline(sample), rd.inline(sample), sample)
+
+
+class RenderTests(unittest.TestCase):
+    def render(self, spec, theme=None):
+        norm, report = rc.validate(spec)
+        self.assertEqual(report.errors, [])
+        return rc.render(norm, theme)
+
+    def test_html_is_escaped(self):
+        spec = minimal(card(expression="<script>x</script>", meaning="a < b & c"))
+        spec["book"]["title"] = "<script>alert(1)</script>"
+        out = self.render(spec)
+        self.assertNotIn("<script>alert", out)
+        self.assertNotIn("<script>x", out)
+        self.assertIn("&lt;script&gt;", out)
+        self.assertIn("a &lt; b &amp; c", out)
+
+    def test_one_card_per_entry_with_both_faces(self):
+        out = self.render(minimal(card(), card(expression="pile up")))
+        for needle in ('<article class="card"', 'class="face front"', 'class="face back"'):
+            self.assertEqual(out.count(needle), 2, needle)
+        self.assertIn('aria-label="Card 2 of 2: pile up"', out)
+        for needle in ('<p class="type">phrasal verb</p>', "<h2>set up</h2>", "<h3>set up</h3>",
+                       '<p class="meaning">To make ready.</p>', "In the chapter:", "Example:"):
+            self.assertIn(needle, out)
+
+    def test_the_note_is_shown_only_when_there_is_one(self):
+        self.assertNotIn('class="note"', self.render(minimal()))
+        self.assertIn('<p class="note">Informal.</p>', self.render(minimal(card(note="Informal."))))
+
+    def test_phrasal_verbs_come_before_idioms(self):
+        out = self.render(minimal(card(expression="cut corners", type="idiom"), card(expression="set up"),
+                                  card(expression="at stake", type="idiom"), card(expression="pile up")))
+        self.assertEqual(re.findall(r"<h2>(.*?)</h2>", out), ["set up", "pile up", "cut corners", "at stake"])
+
+    def test_bold_and_italic(self):
+        out = self.render(minimal(card(meaning="To *start*.")))
+        self.assertIn("It is easy to <strong>set up</strong>", out)
+        self.assertIn("We <strong>set up</strong> a desk.", out)
+        self.assertIn("To <em>start</em>.", out)
+
+    def test_the_introduction_explains_both_types(self):
+        intro = re.search(r"<details.*?</details>", self.render(minimal()), re.S)
+        self.assertIsNotNone(intro)
+        for needle in ("phrasal verbs and idioms", "<b>Phrasal verb</b>", "<b>Idiom</b>", "give up",
+                       "a piece of cake"):
+            self.assertIn(needle, intro.group(0))
+
+    def test_theme_defaults_to_dark_and_can_be_overridden(self):
+        self.assertIn('<html lang="en" data-theme="dark">', self.render(minimal()))
+        light = minimal() | {"theme": "light"}
+        self.assertIn('data-theme="light"', self.render(light))
+        self.assertIn('<html lang="en" data-theme="dark">', self.render(light, "dark"))
+        with self.assertRaises(ValueError):
+            self.render(minimal(), "neon")
+
+    def test_every_colour_variable_is_defined_for_both_themes(self):
+        css = rc.TEMPLATE
+        light = css[css.index(":root{"):css.index(":root[data-theme")]
+        dark = css[css.index(':root[data-theme="dark"]'):]
+        dark = dark[:dark.index("}")]
+        names = lambda block: set(re.findall(r"(--[\w-]+):", block))
+        self.assertEqual(names(light), names(dark))
+        self.assertLessEqual(set(re.findall(r"var\((--[\w-]+)\)", css)), names(light))
+
+    def test_the_page_has_no_external_addresses(self):
+        self.assertNotIn("http", self.render(minimal()))
+
+
+class CliTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name)
+
+    def run_cli(self, *args):
+        return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True)
+
+    def write(self, name: str, spec) -> Path:
+        path = self.dir / name
+        path.write_text(json.dumps(spec), encoding="utf-8")
+        return path
+
+    def test_the_ok_line_says_whether_the_quotes_were_checked(self):
+        checked = self.run_cli(SAMPLE, "--check", "--source", CHAPTER)
+        self.assertEqual(checked.returncode, 0, checked.stderr)
+        self.assertEqual(checked.stdout.strip(),
+                         "ok: 16 cards (7 phrasal verbs, 9 idioms); quotes checked against the source")
+        unchecked = self.run_cli(SAMPLE, "--check")
+        self.assertEqual(unchecked.stdout.strip(),
+                         "ok: 16 cards (7 phrasal verbs, 9 idioms); quotes NOT checked (no --source)")
+
+    def test_check_writes_nothing(self):
+        spec = self.write("a.cards.json", minimal())
+        self.assertEqual(self.run_cli(spec, "--check").returncode, 0)
+        self.assertEqual(list(self.dir.glob("*.html")), [])
+
+    def test_the_page_is_written_beside_the_spec(self):
+        for name, page in (("book-ch04.cards.json", "book-ch04.html"), ("other.json", "other.html")):
+            done = self.run_cli(self.write(name, minimal()))
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(done.stdout.strip(), f"wrote {self.dir / page}")
+            self.assertTrue((self.dir / page).read_text("utf-8").startswith("<!DOCTYPE html>"))
+
+    def test_output_path_and_theme(self):
+        out = self.dir / "nested/cards.html"
+        done = self.run_cli(SAMPLE, "-o", out, "--theme", "light")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn('<html lang="en" data-theme="light">', out.read_text("utf-8"))
+        self.assertNotEqual(self.run_cli(SAMPLE, "--theme", "neon").returncode, 0)
+
+    def test_warnings_are_printed_and_the_page_is_still_written(self):
+        done = self.run_cli(self.write("a.cards.json", minimal(card(), card())))
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("warning: cards[1]: duplicate expression", done.stderr)
+        self.assertTrue((self.dir / "a.html").exists())
+
+    def test_errors_exit_1_and_write_nothing(self):
+        done = self.run_cli(self.write("a.cards.json", minimal(card(type="proverb"))))
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("error: cards[0].type", done.stderr)
+        self.assertEqual(list(self.dir.glob("*.html")), [])
+
+    def test_an_unreadable_spec_or_source_exits_2(self):
+        bad = self.dir / "bad.cards.json"
+        bad.write_text("{not json", encoding="utf-8")
+        latin = self.dir / "latin.txt"
+        latin.write_bytes(b"caf\xe9")
+        for args in ((bad,), (self.dir / "missing.json",), (SAMPLE, "--source", self.dir / "missing.md"),
+                     (SAMPLE, "--source", latin)):
+            done = self.run_cli(*args)
+            self.assertEqual(done.returncode, 2, args)
+            self.assertIn("error: cannot read", done.stderr)
+
+    def test_main_returns_the_exit_code(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(rc.main([str(SAMPLE), "--check"]), 0)
+
+
+class ExampleTests(unittest.TestCase):
+    """The sample is the skill's worked example: its quotes must be verbatim."""
+
+    def test_the_sample_has_no_errors_or_warnings(self):
+        report = rc.validate(json.loads(SAMPLE.read_text("utf-8")), CHAPTER.read_text("utf-8"))[1]
+        self.assertEqual((report.errors, report.warnings), ([], []))
+
+    def test_the_sample_has_both_types_and_renders(self):
+        norm, _ = rc.validate(json.loads(SAMPLE.read_text("utf-8")))
+        self.assertEqual({c["type"] for c in norm["cards"]}, {"phrasal verb", "idiom"})
+        self.assertEqual(rc.render(norm).count('<article class="card"'), 16)
+
+    def test_the_sample_names_its_source_and_marks_each_expression(self):
+        spec = json.loads(SAMPLE.read_text("utf-8"))
+        self.assertEqual((SKILL / spec["book"]["source"]).resolve(), CHAPTER)
+        for entry in spec["cards"]:
+            for key in ("in_chapter", "example"):
+                self.assertRegex(entry[key], r"\*\*[^*]+\*\*", f"{entry['expression']}: {key}")
+
+
+class SkillDocTests(unittest.TestCase):
+    def frontmatter(self, path: Path) -> str:
+        return path.read_text("utf-8").split("---")[1]
+
+    def description(self, skill: str) -> str:
+        match = re.search(r"^description: (.*)$", self.frontmatter(SKILLS / skill / "SKILL.md"), re.M)
+        self.assertIsNotNone(match, skill)
+        return match.group(1)
+
+    def skill_text(self) -> str:
+        return " ".join((SKILL / "SKILL.md").read_text("utf-8").split())
+
+    def test_frontmatter(self):
+        text = self.frontmatter(SKILL / "SKILL.md")
+        self.assertRegex(text, r"(^|\n)name: phrases-chapter\n")
+        self.assertIn("argument-hint:", text)
+
+    def test_the_description_is_short_and_points_to_the_other_skills(self):
+        description = self.description("phrases-chapter")
+        self.assertLess(len(description), 1536)
+        self.assertNotRegex(description, r"[<>]")
+        for needle in ("practice-chapter", "summarize-chapter"):
+            self.assertIn(needle, description)
+
+    def test_the_other_skills_point_here(self):
+        for skill in ("summarize-chapter", "practice-chapter"):
+            description = self.description(skill)
+            self.assertIn("phrases-chapter", description, skill)
+            self.assertLess(len(description), 1536, skill)
+        self.assertNotIn("appendix", self.description("summarize-chapter"))
+
+    def test_the_collecting_rules_are_the_old_ones(self):
+        skill = self.skill_text()
+        for rule in ("verb + particle(s) whose meaning is not simply the sum of the words",
+                     "Dictionary (base) form", "around CEFR B1", "up to about 30"):
+            self.assertIn(rule, skill)
+
+    def test_the_skill_names_the_script_and_both_quote_checks(self):
+        skill = self.skill_text()
+        for needle in ("scripts/render_cards.py", "--check --source", "references/web-pages.md",
+                       "chapter-cards/"):
+            self.assertIn(needle, skill)
+
+    def test_every_link_in_the_skill_leads_to_a_file(self):
+        links = re.findall(r"\]\(([^)#]+)\)", (SKILL / "SKILL.md").read_text("utf-8"))
+        self.assertTrue(links)
+        for link in links:
+            self.assertTrue((SKILL / link).is_file(), link)
+
+    def test_schema_reference_names_every_field(self):
+        schema = (SKILL / "references/card-schema.md").read_text("utf-8")
+        for field in ("theme", "book", "title", "author", "chapter_number", "chapter_title", "source", "cards",
+                      "expression", "type", "meaning", "in_chapter", "example", "note"):
+            self.assertIn(f'"{field}"', schema)
+
+
+class EvalPhrasesCaseTests(unittest.TestCase):
+    def test_every_phrases_case_is_complete(self):
+        cases = sorted(EVALS.glob("phrases-*"))
+        self.assertEqual(len(cases), 2)
+        for case in cases:
+            for name in ("case.yaml", "prompt.md", "place-files.sh"):
+                self.assertTrue((case / name).exists(), f"{case.name}/{name}")
+            self.assertTrue(list((case / "graders").glob("*.md")), case.name)
+
+
+if __name__ == "__main__":
+    unittest.main()
