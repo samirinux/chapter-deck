@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: deck-old-appendix-offers-cards
+expected_outcome: |
+  The reader changes a deck made before 0.7.0. Claude makes the change, keeps the appendix in the spec, says that decks no longer show it, and offers flash cards without making them.
+context:
+  scaffold_script: place-files.sh
