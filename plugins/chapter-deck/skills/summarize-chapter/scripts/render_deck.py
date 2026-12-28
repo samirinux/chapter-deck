@@ -20,7 +20,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-APPENDIX_ENTRIES_PER_SLIDE = 4
 MAX_POINTS = 5
 MAX_JARGON = 4
 MAX_POINT_CHARS = 170
@@ -30,7 +29,6 @@ MAX_DEFINITION_CHARS = 200
 MAX_MAIN_CHARS = 1300  # beside a Jargon buster
 MAX_WIDE_CHARS = 1800  # on a slide without one
 MAX_BOX_CHARS = 700  # definitions and analogies in one Jargon buster
-EXPRESSION_TYPES = ("phrasal verb", "idiom")
 THEMES = ("dark", "light")
 DEFAULT_THEME = "dark"
 
@@ -43,6 +41,7 @@ class SpecError(Exception):
 class Report:
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)  # information only: nothing to fix
 
 
 # --------------------------------------------------------------------------- validation
@@ -177,36 +176,14 @@ def validate(spec: Any) -> tuple[dict[str, Any], Report]:
 
     takeaways = _str_list(spec, "takeaways", "root", report, required=True)
 
-    appendix_in = spec.get("appendix")
-    appendix: list[dict[str, str]] = []
-    if not isinstance(appendix_in, list):
-        report.errors.append("appendix: required list (use [] only if the chapter truly has none)")
-        appendix_in = []
-    if not appendix_in:
-        report.warnings.append("appendix: empty; most chapters contain at least a few phrasal verbs or idioms")
-    seen: set[str] = set()
-    for i, e in enumerate(appendix_in):
-        ep = f"appendix[{i}]"
-        if not isinstance(e, dict):
-            report.errors.append(f"{ep}: must be an object")
-            continue
-        etype = _req_str(e, "type", ep, report).lower()
-        if etype and etype not in EXPRESSION_TYPES:
-            report.errors.append(f"{ep}.type: must be one of {', '.join(EXPRESSION_TYPES)} (got {etype!r})")
-        expression = _req_str(e, "expression", ep, report)
-        key = expression.lower()
-        if key in seen:
-            report.warnings.append(f"{ep}: duplicate expression {expression!r}")
-        seen.add(key)
-        appendix.append(
-            {
-                "expression": expression,
-                "type": etype,
-                "meaning": _req_str(e, "meaning", ep, report),
-                "in_chapter": _opt_str(e, "in_chapter", ep, report),
-                "example": _req_str(e, "example", ep, report),
-                "note": _opt_str(e, "note", ep, report),
-            }
+    # Decks made before 0.7.0 have an appendix of phrasal verbs and idioms. It is no longer shown: flash
+    # cards come from phrases-chapter. So this is a note, not a warning, and the field stays in the spec.
+    old_appendix = spec.get("appendix")
+    if isinstance(old_appendix, list) and old_appendix:
+        report.notes.append(
+            f"appendix: this deck was made before version 0.7.0. Its {len(old_appendix)} phrasal verbs and idioms "
+            "are no longer shown. Leave the field in the spec, and offer the reader flash cards of them "
+            "(/chapter-deck:phrases-chapter)."
         )
 
     # Every jargon term should be defined once; repeated definitions waste box space.
@@ -232,7 +209,6 @@ def validate(spec: Any) -> tuple[dict[str, Any], Report]:
         "concepts": concepts,
         "connections": connections,
         "takeaways": takeaways,
-        "appendix": appendix,
     }
     return normalised, report
 
@@ -356,55 +332,6 @@ def render_list_slide(spec: dict[str, Any], kind: str, kicker: str, title: str, 
     return slide(kind, body, spec["book"], title)
 
 
-def render_appendix(spec: dict[str, Any]) -> list[str]:
-    entries = spec["appendix"]
-    if not entries:
-        return []
-    slides: list[str] = []
-    intro = (
-        '<p class="kicker">Appendix</p>'
-        "<h2>Phrasal verbs &amp; idioms</h2>"
-        '<div class="howto">'
-        "<p><b>Phrasal verb</b> = a verb + a small word (like <i>up</i>, <i>out</i>, <i>off</i>). "
-        "Together they often mean something different from the verb alone. "
-        "Example: <i>give up</i> means “stop trying”, not “give”.</p>"
-        "<p><b>Idiom</b> = a group of words whose meaning you cannot guess from the single words. "
-        "Example: <i>a piece of cake</i> means “very easy”, not food.</p>"
-        "<p>Each card shows the expression, its plain-English meaning, the sentence where it appears "
-        "in the chapter, and a simple new example.</p></div>"
-        + "".join(
-            f'<div class="index"><b>{label} ({len(group)})</b><span>'
-            + "".join(f'<i class="chip">{esc(e["expression"])}</i>' for e in group)
-            + "</span></div>"
-            for label, group in (
-                ("Phrasal verbs", [e for e in entries if e["type"] == "phrasal verb"]),
-                ("Idioms", [e for e in entries if e["type"] == "idiom"]),
-            )
-            if group
-        )
-    )
-    slides.append(slide("appendix intro", intro, spec["book"], "Appendix introduction"))
-
-    for etype, heading in (("phrasal verb", "Phrasal verbs"), ("idiom", "Idioms")):
-        group = [e for e in entries if e["type"] == etype]
-        chunks = [group[i : i + APPENDIX_ENTRIES_PER_SLIDE] for i in range(0, len(group), APPENDIX_ENTRIES_PER_SLIDE)]
-        for n, chunk in enumerate(chunks, start=1):
-            cards = "".join(
-                '<article class="card">'
-                f'<h4>{esc(e["expression"])}</h4>'
-                f'<p class="meaning">{inline(e["meaning"])}</p>'
-                + (f'<p class="quote"><b>In the chapter:</b> “{inline(e["in_chapter"])}”</p>' if e["in_chapter"] else "")
-                + f'<p class="ex"><b>Example:</b> {inline(e["example"])}</p>'
-                + (f'<p class="note">{inline(e["note"])}</p>' if e["note"] else "")
-                + "</article>"
-                for e in chunk
-            )
-            part = f" ({n}/{len(chunks)})" if len(chunks) > 1 else ""
-            body = f'<p class="kicker">Appendix</p><h2>{heading}{part}</h2><div class="cards">{cards}</div>'
-            slides.append(slide("appendix", body, spec["book"], f"Appendix: {heading}{part}"))
-    return slides
-
-
 def render(spec: dict[str, Any], theme: str | None = None) -> str:
     """Render the deck. Theme precedence: argument, then spec["theme"], then DEFAULT_THEME."""
     theme = theme or spec.get("theme") or DEFAULT_THEME
@@ -417,7 +344,6 @@ def render(spec: dict[str, Any], theme: str | None = None) -> str:
             render_list_slide(spec, "connections", "Putting it together", spec["connections"]["title"], spec["connections"]["points"])
         )
     slides.append(render_list_slide(spec, "takeaways", "Summary", "Key takeaways", spec["takeaways"]))
-    slides += render_appendix(spec)
     b = spec["book"]
     doc_title = f'{b["title"]} — {chapter_label(b)}: {b["chapter_title"]}'
     return TEMPLATE.replace("{{THEME}}", theme).replace("{{TITLE}}", esc(doc_title)).replace("{{SLIDES}}", "\n".join(slides))
@@ -435,7 +361,7 @@ TEMPLATE = """<!DOCTYPE html>
   --summary:#2d3a52; --example:#f1ece2; --kbd:#ffffff; --shadow:rgba(0,0,0,.35);
   --accent:#1f6f78; --accent-soft:#e3f0f0; --on-accent:#ffffff;
   --jb:#fff4d6; --jb-line:#e8c56a; --jb-ink:#5a4310; --jb-term:#3b2c08; --jb-icon-ink:#ffffff;
-  --card:#ffffff; --nav:rgba(29,36,51,.75); --nav-hover:rgba(29,36,51,.95);
+  --nav:rgba(29,36,51,.75); --nav-hover:rgba(29,36,51,.95);
   color-scheme:light;
 }
 :root[data-theme="dark"]{
@@ -443,7 +369,7 @@ TEMPLATE = """<!DOCTYPE html>
   --summary:#c5d0e3; --example:#1b2130; --kbd:#1b2130; --shadow:rgba(0,0,0,.6);
   --accent:#5cc2cc; --accent-soft:#14333a; --on-accent:#08191c;
   --jb:#2a2312; --jb-line:#c9a23c; --jb-ink:#eadbb4; --jb-term:#ffd66b; --jb-icon-ink:#2a2312;
-  --card:#1a2030; --nav:rgba(231,235,242,.16); --nav-hover:rgba(231,235,242,.3);
+  --nav:rgba(231,235,242,.16); --nav-hover:rgba(231,235,242,.3);
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -493,20 +419,6 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
 .jargon dt{font-weight:700;font-size:calc(17px*var(--fit,1));color:var(--jb-term)}
 .jargon dd{margin:2px 0 0;font-size:calc(15px*var(--fit,1));line-height:1.4}
 .analogy{display:block;margin-top:4px;font-style:italic}
-.howto{font-size:calc(19px*var(--fit,1));line-height:1.45;max-width:1040px;margin-bottom:8px}
-.howto p{margin:0 0 14px}
-.index{display:flex;gap:16px;align-items:baseline;margin-top:10px;font-size:calc(16px*var(--fit,1))}
-.index b{flex:0 0 160px;color:var(--muted)}
-.index span{display:flex;flex-wrap:wrap;gap:8px}
-.chip{font-style:normal;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:3px 12px;font-weight:600}
-.cards{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:16px;flex:1;min-height:0;padding-bottom:18px}
-.card{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:6px;padding:12px 16px;overflow:hidden;font-size:calc(15px*var(--fit,1));line-height:1.4}
-.card h4{margin:0 0 4px;font-size:calc(21px*var(--fit,1));font-family:Georgia,serif;color:var(--accent)}
-.card p{margin:4px 0}
-.card .meaning{font-size:calc(17px*var(--fit,1));font-weight:600}
-.card .quote{color:var(--muted);font-style:italic}
-.card .quote b,.card .ex b{font-style:normal;color:var(--ink)}
-.card .note{font-size:13px;color:var(--muted)}
 .overfull{overflow-y:auto}
 .too-long{position:absolute;top:14px;right:72px;margin:0;padding:4px 12px;border:1px solid var(--jb-line);border-radius:4px;background:var(--jb);color:var(--jb-ink);font-size:14px}
 #nav{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:2}
@@ -539,11 +451,11 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
   // Shrink the text of a part that is too full, but keep it easy to read: at least 16px for the points of
   // a slide and 13px in the boxes. If it still does not fit, let it scroll and say so on the slide.
   // Slides are always 1280x720, so this is needed only once, for every window size and for printing.
-  var SMALLEST={main:.8,jargon:.87,card:.87,inner:.82};
+  var SMALLEST={main:.8,jargon:.87,inner:.82};
   function fitText(){
     deck.classList.add('measuring');
     slides.forEach(function(s){
-      var parts=s.querySelectorAll('.main,.jargon,.card');
+      var parts=s.querySelectorAll('.main,.jargon');
       [].forEach.call(parts.length?parts:s.querySelectorAll('.inner'),function(part){
         var k=1,least=SMALLEST[part.classList[0]];
         function tooTall(){return part.scrollHeight>part.clientHeight;}
@@ -601,12 +513,15 @@ def main(argv: list[str] | None = None) -> int:
     spec, report = validate(raw)
     for w in report.warnings:
         print(f"warning: {w}", file=sys.stderr)
+    for n in report.notes:
+        print(f"note: {n}", file=sys.stderr)
     if report.errors:
         for e in report.errors:
             print(f"error: {e}", file=sys.stderr)
         return 1
     if args.check:
-        print(f"ok: {len(spec['concepts'])} concepts, {len(spec['appendix'])} appendix entries")
+        jargon = sum(len(c["jargon"]) for c in spec["concepts"])
+        print(f"ok: {len(spec['concepts'])} concepts, {jargon} jargon terms")
         return 0
 
     out = args.output or args.spec.with_suffix(".html")
