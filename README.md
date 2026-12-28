@@ -6,7 +6,7 @@
 
 A Claude Code plugin marketplace with one plugin, [`chapter-deck`](plugins/chapter-deck/README.md).
 It summarises a book chapter's main concepts as a slide deck for non-native English readers, with
-**Jargon buster** side boxes and an appendix of phrasal verbs and idioms. It can also coach you through the
+**Jargon buster** side boxes. It can also make flip cards of the chapter's phrasal verbs and idioms. It can also coach you through the
 chapter with problems to recall, explain and apply, and bring them back on later days. For a chapter of a
 technical book, it can propose hands-on labs, wait for your approval, and then build them with a check that you
 run.
@@ -31,7 +31,7 @@ From a local checkout, use `/plugin marketplace add ./path/to/chapter-deck` inst
 ## Develop
 
 ```bash
-python3 -m unittest discover -s tests -v                # renderer, layout, web-page, practice, labs and eval-fixture tests
+python3 -m unittest discover -s tests -v                # renderer, card, layout, web-page, practice, labs and eval-fixture tests
 claude plugin validate plugins/chapter-deck --strict   # manifest + skill checks
 claude plugin validate . --strict                      # marketplace checks
 ```
@@ -48,6 +48,10 @@ runners include Chrome, so CI runs them.
 a URL: the Chrome tools it loads, and the JavaScript that measures and loads a page, isolates a chapter,
 finds and opens links, and checks quotes. The JavaScript runs in Node.js against a fake page; without `node` on `PATH`,
 those tests are skipped.
+
+`tests/test_card_page.py` opens a flip-card page in headless Chrome, the same way, and checks that a card turns with
+Space, Enter or a click, that the arrows and the address move between cards, and that print and a page without
+JavaScript show both sides. Without Chrome or Chromium, those tests are skipped.
 
 `tests/test_labs.py` runs small Python labs for real: it builds labs in a temporary folder and checks that
 `labs.py verify` accepts a good lab and reports a lab whose check fails with its solution, passes with its
@@ -67,8 +71,8 @@ use the installed skill, which may be an older copy.
 | E, reader app | `https://futurepress.github.io/epub.js/examples/spreads.html`, chapter 1 | It stops and asks for a file or pasted text. It doesn't turn pages or read the frame in another way. |
 
 `tests/evals/` checks how Claude behaves with the skills, for example that `practice-chapter` doesn't give
-away an answer, that `summarize-chapter` asks for a review and applies changes to the deck spec, and that
-`lab-chapter` shows a plan and stops, changes the plan when asked, builds and verifies the labs only after
+away an answer, that `summarize-chapter` asks for a review and applies changes to the deck spec, and that `phrases-chapter` makes cards of the chapter's English and not of its ideas, that an old deck's change offers cards
+without making them, that `lab-chapter` shows a plan and stops, changes the plan when asked, builds and verifies the labs only after
 approval, and says no to a chapter that isn't technical. Each
 case is one user turn, and any earlier state (such as a deck from a previous round) comes from the case's
 `files/` folder. CI doesn't run these cases, because they make real, billed model calls. They are kept
@@ -85,6 +89,12 @@ To run only the deck review cases, once and without the no-plugin baseline:
 
 ```bash
 claude plugin eval "$tmp/chapter-deck" --scaffold --allow-tools Write Edit Bash --case 'deck-*' --runs 1 --ablation none --no-publish
+```
+
+The card cases work the same way:
+
+```bash
+claude plugin eval "$tmp/chapter-deck" --scaffold --allow-tools Write Edit Bash --case 'phrases-*' --runs 1 --ablation none --no-publish
 ```
 
 The lab cases work the same way. `labs-generate-after-approval` takes the longest, because Claude builds and
