@@ -11,8 +11,7 @@ spec; the bundled renderer turns it into slides, so layout is always consistent.
 the HTML.
 
 The reader is an intelligent adult **whose first language is not English**. Every choice below
-follows from that: plain words, short sentences, technical terms explained, and expressions that
-can't be understood word by word gathered in an appendix.
+follows from that: plain words, short sentences, and technical terms explained.
 
 ## Inputs
 
@@ -29,11 +28,7 @@ more than one.
 | URL (`http://` or `https://`) | Read the page with the Claude in Chrome extension. Follow [references/web-pages.md](references/web-pages.md): it covers long pages, pages that load late, whole books on one page, contents pages, chapters split over several pages, sign-in pages, reader apps and PDFs. |
 | Pasted text | Use it as given. |
 
-If the user names a book but gives no text, say that the deck needs the chapter text. Without it,
-quotes and the phrasal-verb appendix can't be checked against the source. If they still want a
-deck, build it from general knowledge. Put "Based on general knowledge, not the chapter text" in
-`book.pages`, leave every `in_chapter` empty, and use only appendix expressions that appear in
-your own slide text.
+If the user names a book but gives no text, say that the deck needs the chapter text. Without it, quotes can't be checked against the source. If they still want a deck, build it from general knowledge. Put "Based on general knowledge, not the chapter text" in `book.pages`.
 
 **Read the whole chapter before writing anything.** Don't summarise from the first few pages, and
 don't summarise only the section headings.
@@ -80,48 +75,20 @@ a "hit"), and Latin or Greek terms.
 - Use the term in the slide text (summary or points) so the reader sees it in context. The
   renderer underlines its first use, including a simple plural (`cache` → `caches`).
 
-## Step 3: Appendix of phrasal verbs and idioms
+## Step 3: Write for a non-native reader
 
-This is for the non-native reader. **Scan the full chapter text sentence by sentence**, plus your own
-slide text, and collect:
-
-- **Phrasal verbs**: verb + particle(s) whose meaning is not simply the sum of the words
-  (`carry out`, `figure out`, `fall back on`, `bring down`). Skip fully literal uses ("he walked
-  out of the room") unless a learner could still misread them.
-- **Idioms**: fixed expressions whose meaning can't be guessed from the words (`low-hanging fruit`,
-  `rule of thumb`, `the elephant in the room`, `a double-edged sword`). Treat common figurative
-  set phrases (`sooner or later`, `at stake`) as idioms too.
-
-For each entry:
-
-| Field | Rule |
-|---|---|
-| `expression` | Dictionary (base) form: `fall back on`, not `fell back on`. |
-| `type` | Exactly `phrasal verb` or `idiom`. |
-| `meaning` | Simple English (around CEFR B1), one sentence, the sense **used in this chapter**. |
-| `in_chapter` | A **verbatim** extract from the chapter containing it, max ~25 words. Don't paraphrase. Empty only if the expression came from your own slide text. |
-| `example` | A new, short, everyday sentence. Not taken from the chapter. |
-| `note` (optional) | Useful grammar or usage: "Separable: set the system up / set it up", "Informal", "Usually negative". |
-
-Include every expression a learner might stumble on, up to about 30. If there are more, keep the
-ones that matter for understanding the chapter's argument and the most common general-English ones.
-List each expression once. The renderer groups by type and adds an explanatory intro slide.
-
-## Step 4: Write for a non-native reader
-
-Apply this to **all** slide text: summaries, points, definitions, meanings and takeaways.
+Apply this to **all** slide text: summaries, points, definitions and takeaways.
 
 - Short sentences (aim for under 20 words), active voice, common words.
 - One idea per bullet. Use digits for numbers (`10 times`, `95%`).
-- **Don't use idioms or phrasal verbs in your own text** when a plain word works ("remove", not
-  "get rid of"). If you do use one, it **must** appear in the appendix.
+- **Don't use idioms or phrasal verbs in your own text.** Use a plain word instead: "remove", not "get rid of".
 - Prefer the author's own terminology for key concepts (it's what the reader will meet in the book),
   but put each such term in the Jargon buster.
 - Stay faithful to the source. Don't add claims the chapter doesn't make. Mark any of your own
   interpretation in the text, e.g. "In other words, …". Keep quotes short and exact.
 - `**bold**` and `*italic*` are the only formatting the renderer supports.
 
-## Step 5: Build, check and render
+## Step 4: Build, check and render
 
 1. Write the spec to `chapter-decks/<book-slug>-ch<NN>.deck.json` in the current directory, unless
    the user named another place. For a URL without page numbers, set `book.pages` to the site name,
@@ -140,20 +107,16 @@ Apply this to **all** slide text: summaries, points, definitions, meanings and t
    - [ ] Big idea plus 3–7 concepts cover the whole chapter, not just its start.
    - [ ] Every technical term on a slide is either in a Jargon buster or explained in place.
    - [ ] No definition uses an unexplained technical word.
-   - [ ] Every `in_chapter` quote really appears in the chapter text (Grep the source if you can; for
-         a URL, run the quote check in `references/web-pages.md`).
-   - [ ] Every phrasal verb and idiom in your own slide text is in the appendix.
+   - [ ] Every quote on a slide really appears in the chapter text (Grep the source if you can; for a URL, run the quote check in `references/web-pages.md`).
+   - [ ] Your own slide text has no phrasal verbs or idioms.
    - [ ] No invented examples under "From the chapter".
 5. Tell the user the HTML path and how to use it: open it in a browser, use ← → (or the on-screen
    buttons) to move, press **T** to switch between dark and light, and press **P** to print or save
-   as PDF (one slide per page, in the theme on screen). Then give a
-   one-line summary: number of concepts, jargon terms, and appendix entries. Then do Step 6 in the
-   same message.
+   as PDF (one slide per page, in the theme on screen). Then give a one-line summary: number of concepts and jargon terms. Then do Step 5 in the same message.
 
-## Step 6: Let the reader review the deck
+## Step 5: Let the reader review the deck
 
-A finished deck is a draft until the reader says it works for them. In the same message as Step 5,
-ask one short question, then **end your turn**: please look through the slides, and say either that
+A finished deck is a draft until the reader says it works for them. In the same message as Step 4, ask one short question, then **end your turn**: please look through the slides, and say either that
 the deck is good, or what to change (for example a simpler Jargon buster, a missing concept, or a
 slide to remove). They can name a slide by its title or by "Concept 3".
 
@@ -163,8 +126,7 @@ When they answer:
 2. **Any change requested**, even in a reply that also praises the deck:
    - Edit the **spec** (`.deck.json`), never the HTML. Change only what they asked for. Don't rebuild
      the deck, so that earlier rounds of changes stay.
-   - Keep the rules of Steps 1–4. A new concept gets its own Jargon buster, and its phrasal verbs and
-     idioms go in the appendix. Read the chapter again for anything new, so that quotes stay exact.
+   - Keep the rules of Steps 1–3. A new concept gets its own Jargon buster. Read the chapter again for anything new, so that quotes stay exact.
      Each term stays defined once: if you remove a slide that defines a term used later, define it on
      the next slide that uses it.
    - If a request breaks these rules or goes beyond what the renderer does (an eighth concept, a fifth
@@ -172,8 +134,8 @@ When they answer:
    - If they say that a slide shows **"Too much text for one slide"**, its text does not fit even in the
      smallest letters that the deck uses. Shorten that slide's text or its Jargon buster, or split the
      concept in two.
-   - Repeat Step 5, items 2–4, with the same file names. Then say what changed (one short line per
-     change), ask them to reload the page, and ask the question above again.
+   - Repeat Step 4, items 2–4, with the same file names. Then say what changed (one short line per change), ask them to reload the page, and ask the question above again.
+   - **A deck made before version 0.7.0** has an `appendix` of phrasal verbs and idioms, and `--check` prints a `note:` about it. Leave the field in the spec. Say once, in one line, that decks no longer show those expressions, and offer flash cards of them with `/chapter-deck:phrases-chapter`. Make the cards only if the reader asks.
 3. Keep going until they approve.
 
 For several chapters, make one deck per chapter, one after another, with the same steps. Finish the

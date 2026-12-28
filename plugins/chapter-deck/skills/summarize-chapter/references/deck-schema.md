@@ -36,17 +36,7 @@ Strings are plain text. Only `**bold**` and `*italic*` are interpreted; everythi
     "title": "string, optional (default: How the ideas connect)",
     "points": ["string", "..."]         // required if connections is present
   },
-  "takeaways": ["string", "..."],       // required, 1+
-  "appendix": [                         // required (may be [] but warns)
-    {
-      "expression": "string, required: base form",
-      "type": "phrasal verb | idiom",   // required, exact
-      "meaning": "string, required",
-      "in_chapter": "string, optional: verbatim quote from the chapter",
-      "example": "string, required: new simple sentence",
-      "note": "string, optional: grammar/usage note"
-    }
-  ]
+  "takeaways": ["string", "..."]        // required, 1+
 }
 ```
 
@@ -58,8 +48,7 @@ uses whichever is on screen. Use `light` for decks that will be printed on paper
 
 ## Text size
 
-A slide is always laid out at 1280 × 720, and then scaled to the window. If the main text, the Jargon buster or
-an appendix card is too full, the deck makes the text of that part smaller until it fits. It stops at 16px for
+A slide is always laid out at 1280 × 720, and then scaled to the window. If the main text or the Jargon buster is too full, the deck makes the text of that part smaller until it fits. It stops at 16px for
 the summary and the points (normally 22px and 20px), and at 13px for all other sentences. The footer keeps
 its size.
 
@@ -75,14 +64,18 @@ to shorten it.", on screen and in print. On screen, the full part scrolls. In pr
    underlined.
 4. Connections (if present).
 5. Key takeaways.
-6. Appendix intro: what phrasal verbs and idioms are, plus an index of all expressions.
-7. Appendix: phrasal verbs, then idioms, 4 cards per slide.
+
 
 ## Validator messages
 
 - `error:` the spec can't be rendered (missing required field, wrong type, unknown `type`).
   Exit code 1.
 - `warning:` it renders, but it probably crowds a slide or breaks a content rule (too many points
-  or terms, over-long text, a term defined twice, a duplicate appendix entry, an empty appendix).
+  or terms, over-long text, a term defined twice).
   Exit code 0. A warning that ends in `does not fit` means that the slide will hide some text: more than
   1,300 characters of main text beside a Jargon buster (1,800 without one), or more than 700 in the box.
+- `note:` information, nothing to fix. Exit code 0. A deck made before version 0.7.0 that has an `appendix` gets one: its phrasal verbs and idioms are no longer shown, and the field stays in the spec.
+
+## Older decks
+
+A deck made before version 0.7.0 has an `appendix` list of phrasal verbs and idioms. The renderer no longer shows it, and it prints a `note:` instead of an error, so the deck still renders. Leave the field in the spec. To make flash cards of those expressions, use `/chapter-deck:phrases-chapter`.
