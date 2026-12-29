@@ -26,8 +26,16 @@ CHROME = next(filter(None, map(shutil.which, (
 # Added to a copy of the page, after the page's own script. `layout` is what the page looks like when it
 # opens, `steps` what it shows after each action.
 PROBE = r"""<pre id="probe"></pre><script>(function(){
-  var cards=[].slice.call(document.querySelectorAll('.card')),steps={},printed=0;
+  var cards=[].slice.call(document.querySelectorAll('.card')),steps={},printed=0,delays=null;
   window.print=function(){printed++;};
+  // How long after a click or a key a card starts to turn. Read before the animation is switched off.
+  if(document.documentElement.classList.contains('js')){
+    var on=document.querySelector('.card.active');
+    var delay=function(){return getComputedStyle(on.querySelector('.front')).transitionDelay;};
+    on.click();delays={click:delay()};
+    document.body.dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true,cancelable:true}));
+    delays.key=delay();
+  }
   // Without the animation, a turned card is in its final position at once.
   var still=document.createElement('style');still.textContent='*{transition:none!important}';
   document.head.appendChild(still);
@@ -86,8 +94,31 @@ PROBE = r"""<pre id="probe"></pre><script>(function(){
     ['prev','turn','next'].forEach(function(id){
       var down=new MouseEvent('mousedown',{bubbles:true,cancelable:true});
       record('mousedown_'+id,{free:byId(id).dispatchEvent(down)});});
+    // Selecting words. A drag over them ends in a click, and the words are still selected when it arrives.
+    var pick=getSelection();
+    function part(q){return shown()[0].querySelector(q);}
+    function select(q){pick.selectAllChildren(part(q));}
+    function unselect(){pick.removeAllRanges();}
+    function click(name){shown()[0].click();record(name);}
+    select('h2');click('dragFront');
+    press('spaceSelected',' ');
+    byId('turn').click();record('buttonSelected');
+    // A double-click: its first click turns the card, then a word is selected and its second click arrives.
+    unselect();shown()[0].click();select('h2');click('doubleClickFront');
+    unselect();click('plainAfterSelection');
+    select('.meaning');click('dragBack');
+    unselect();shown()[0].click();select('.meaning');click('doubleClickBack');
+    unselect();click('turnedBack');
+    // From the heading into the card, as Shift+click does.
+    var heading=document.querySelector('h1');
+    pick.setBaseAndExtent(heading.firstChild,0,part('h2').firstChild,3);click('dragIntoCard');
+    // Words selected outside the card, or only a space, do not stop a click.
+    pick.selectAllChildren(heading);click('selectedElsewhere');
+    pick.setBaseAndExtent(part('h2').firstChild,3,part('h2').firstChild,4);click('blankSelected');
+    unselect();
   }
   if(layout.js){key(' ');layout.turnedFaces=measureFaces();}
+  layout.delays=delays;
   byId('probe').textContent=JSON.stringify({steps:steps,layout:layout});
 })();</script></body>"""
 
@@ -109,7 +140,8 @@ SPEC = {
 }
 
 
-def measure(folder: Path, window: str, hash_: str = "", paper: bool = False, script: bool = True) -> dict:
+def measure(folder: Path, window: str, hash_: str = "", paper: bool = False, script: bool = True,
+            flags: tuple = ()) -> dict:
     """Render SPEC, open it in a window of this size, and return what the probe recorded."""
     folder.mkdir()
     (folder / "x.cards.json").write_text(json.dumps(SPEC), encoding="utf-8")
@@ -125,7 +157,7 @@ def measure(folder: Path, window: str, hash_: str = "", paper: bool = False, scr
     done = subprocess.run(
         [CHROME, "--headless=new", "--no-first-run", f"--user-data-dir={folder / 'profile'}",
          *(["--no-sandbox"] if os.environ.get("CI") else []),
-         f"--window-size={window}", "--dump-dom", (folder / "x.html").as_uri() + hash_],
+         f"--window-size={window}", *flags, "--dump-dom", (folder / "x.html").as_uri() + hash_],
         capture_output=True, text=True, timeout=60)
     found = re.search(r'<pre id="probe">(.+?)</pre>', done.stdout, re.S)
     assert found, f"Chrome gave no measurements: {done.stderr[-2000:]}"
@@ -138,7 +170,8 @@ class CardPageTests(unittest.TestCase):
     def setUpClass(cls):
         runs = {"normal": {"window": "1200,900"}, "third": {"window": "1200,900", "hash_": "#3"},
                 "beyond": {"window": "1200,900", "hash_": "#99"}, "narrow": {"window": "500,800", "hash_": "#3"},
-                "print": {"window": "800,1000", "paper": True}, "noscript": {"window": "1200,900", "script": False}}
+                "print": {"window": "800,1000", "paper": True}, "noscript": {"window": "1200,900", "script": False},
+                "reduced": {"window": "1200,900", "flags": ("--force-prefers-reduced-motion",)}}
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, ThreadPoolExecutor() as pool:
             started = {name: pool.submit(measure, Path(d) / name, **run) for name, run in runs.items()}
             cls.runs = {name: job.result() for name, job in started.items()}
@@ -161,6 +194,30 @@ class CardPageTests(unittest.TestCase):
 
     def test_a_click_turns_the_card(self):
         self.assert_card("click", 1, True)
+
+    def test_selecting_words_does_not_turn_the_card(self):
+        self.assert_card("dragFront", 1)
+        self.assert_card("dragBack", 1, True)
+        self.assert_card("dragIntoCard", 1)
+
+    def test_a_double_click_ends_on_the_side_with_the_selected_word(self):
+        self.assert_card("doubleClickFront", 1)
+        self.assert_card("doubleClickBack", 1, True)
+
+    def test_space_and_the_turn_button_still_turn_a_card_with_selected_words(self):
+        self.assert_card("spaceSelected", 1, True)
+        self.assert_card("buttonSelected", 1)
+
+    def test_a_click_turns_the_card_when_no_words_on_it_are_selected(self):
+        self.assert_card("plainAfterSelection", 1, True)
+        self.assert_card("turnedBack", 1)
+        self.assert_card("selectedElsewhere", 1, True)
+        self.assert_card("blankSelected", 1)
+
+    def test_a_click_starts_its_turn_late_so_a_double_click_hits_the_same_side(self):
+        # A key turns at once. Without motion, the card still waits, then turns in one step.
+        for run in ("normal", "reduced"):
+            self.assertEqual(self.runs[run]["layout"]["delays"], {"click": "0.2s", "key": "0s"}, run)
 
     def test_moving_always_shows_the_front(self):
         self.assert_card("next", 2)

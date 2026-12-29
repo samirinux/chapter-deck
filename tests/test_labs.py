@@ -212,6 +212,13 @@ class CheckPlanTests(Workspace):
             (spec[where] if where else spec)[key] = 5
             self.assertIn(f"{key} must be text", self.errors(spec), key)
 
+    def test_check_reads_the_words_of_an_html_chapter(self):
+        self.save(plan())
+        page = self.dir / "chapter.html"
+        page.write_text("<p>Use the <em>cache</em>.</p>", "utf-8")
+        self.assertIn("evidence checked against the source",
+                      self.run_cli("check", self.spec_path, "--source", page))
+
     def test_check_prints_warnings_and_reports_unreadable_sources(self):
         self.save(plan(7))
         out = self.run_cli("check", self.spec_path)

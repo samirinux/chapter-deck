@@ -137,6 +137,11 @@ class CliTests(unittest.TestCase):
     def entry(self, pid):
         return json.loads((self.dir / "b-ch01.progress.json").read_text("utf-8"))["problems"][pid]
 
+    def test_check_reads_the_words_of_an_html_chapter(self):
+        page = self.dir / "chapter.html"
+        page.write_text("<p>Use the <em>cache</em>.</p>", "utf-8")
+        self.assertIn("evidence checked against the source", self.run_cli("check", self.bank, "--source", page))
+
     def test_next_never_shows_answers(self):
         out = self.run_cli("next", self.dir)
         self.assertIn("Question p00", out)
