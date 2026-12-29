@@ -54,9 +54,11 @@ Files live in `chapter-practice/` in the current directory, unless the user name
    - `apply`: can they use it in a **new** situation, one the chapter doesn't describe? If you know
      the reader's work or life, set the problem there. If not, use an ordinary situation, and ask
      about theirs during the session. Don't delay the first question for this.
-4. **Check it**: `python3 PRACTICE check <bank> --source <chapter text file>`. This confirms that every
-   `evidence` quote is really in the chapter. Fix every error and warning. For a PDF or EPUB, save the
-   text you extracted to a temporary file and use that. For a URL, use the quote check in
+4. **Check it**: `python3 PRACTICE check <bank> --source <chapter file>`. This confirms that every
+   `evidence` quote is really in the chapter. Fix every error and warning. Give it a Markdown, text, HTML
+   or Word (`.docx`) chapter as the file itself, and the XHTML file of an EPUB chapter: the script reads
+   the words and leaves out the markup, so quote the words as they read. For a PDF, photos or pasted text,
+   save the text to a temporary file and use that. For a URL, use the quote check in
    `../summarize-chapter/references/web-pages.md`.
 
 The bank holds the answers, so don't show its contents. Tell the reader once that the file contains

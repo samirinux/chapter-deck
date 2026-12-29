@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 SKILLS = Path(__file__).resolve().parents[1] / "plugins/chapter-deck/skills"
@@ -43,6 +44,78 @@ def card(**over) -> dict:
 
 def minimal(*cards: dict) -> dict:
     return {"book": {"title": "B", "chapter_title": "C", "source": "c.md"}, "cards": list(cards) or [card()]}
+
+
+WORD = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+
+
+def word_file(path: Path, body: str) -> Path:
+    """A .docx with only the part that holds the text. `body` is the XML of its paragraphs."""
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("word/document.xml", f"<w:document {WORD}><w:body>{body}</w:body></w:document>")
+    return path
+
+
+class SourceTextTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name)
+
+    def file(self, name: str, text: str) -> Path:
+        path = self.dir / name
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def assert_found(self, path: Path, quote: str, found: bool = True):
+        self.assertEqual(rc.flatten(quote) in rc.flatten(rc.source_text(path)), found, quote)
+
+    def test_a_quote_may_cross_tags_and_entities(self):
+        page = self.file("c.html", "<p>We <em>fall back on</em> it. Don&rsquo;t un<em>do</em> this &amp; that.</p>")
+        self.assert_found(page, "We fall back on it. Don't undo this & that.")
+
+    def test_a_quote_may_cross_paragraphs_and_line_breaks(self):
+        page = self.file("c.xhtml", '<?xml version="1.0"?><html><body><h2>Title</h2><p>One.</p>'
+                                    "<ul><li>two</li><li>three<br/>four&nbsp;five</li></ul></body></html>")
+        self.assert_found(page, "Title One. two three four five")
+
+    def test_scripts_styles_and_comments_are_not_the_chapter(self):
+        page = self.file("c.htm", "<style>p{x:hidden rule}</style><script>var s='hidden code'</script>"
+                                  "<!-- hidden note --><p>x</p>")
+        for quote in ("hidden rule", "hidden code", "hidden note"):
+            self.assert_found(page, quote, False)
+
+    def test_a_quote_copied_with_its_markup_is_not_in_the_page(self):
+        self.assert_found(self.file("c.html", "<p>We <em>fall</em> back.</p>"), "We <em>fall</em> back.", False)
+
+    def test_other_files_are_read_as_they_are(self):
+        path = self.file("c.md", "Use `<em>` for &amp; stress.")
+        self.assertEqual(rc.source_text(path), "Use `<em>` for &amp; stress.")
+
+    def test_a_word_file_gives_the_text_of_its_paragraphs(self):
+        path = word_file(self.dir / "c.docx",
+                         '<w:p><w:r><w:t xml:space="preserve">We fall </w:t></w:r><w:r><w:t>ba</w:t></w:r>'
+                         '<w:r><w:t xml:space="preserve">ck on it.</w:t></w:r>'
+                         "<w:r><w:delText> Deleted.</w:delText></w:r></w:p>"
+                         "<w:p><w:r><w:t>Next</w:t><w:tab/><w:t>line</w:t><w:br/><w:t>here</w:t></w:r></w:p>")
+        self.assert_found(path, "We fall back on it. Next line here")
+        self.assert_found(path, "Deleted", False)
+
+    def test_a_broken_word_file_is_rejected(self):
+        empty = self.dir / "empty.docx"
+        with zipfile.ZipFile(empty, "w") as archive:
+            archive.writestr("other.xml", "<x/>")
+        for path in (self.file("text.docx", "plain text"), empty, word_file(self.dir / "bad.docx", "<w:p>")):
+            with self.assertRaisesRegex(ValueError, "not a Word document", msg=path.name):
+                rc.source_text(path)
+
+    def test_source_text_is_the_same_in_all_three_scripts(self):
+        samples = (self.file("s.html", "<h1>A</h1><p>B<br>C &mdash; <b>D</b></p><script>E</script>"),
+                   self.file("s.md", "**F** &amp; G"),
+                   word_file(self.dir / "s.docx", "<w:p><w:r><w:t>H</w:t><w:noBreakHyphen/><w:t>I</w:t></w:r></w:p>"))
+        for path in samples:
+            self.assertEqual(rc.source_text(path), practice.source_text(path), path.name)
+            self.assertEqual(rc.source_text(path), labs.source_text(path), path.name)
 
 
 class ValidateTests(unittest.TestCase):
@@ -247,6 +320,24 @@ class CliTests(unittest.TestCase):
         done = self.run_cli(spec, "--check", "--source", CHAPTER)
         self.assertEqual((done.returncode, done.stdout), (1, ""))
         self.assertIn("error: cards[0].in_chapter: not in the source", done.stderr)
+
+    def test_correct_quotes_pass_for_an_html_and_a_word_chapter(self):
+        spec = self.write("a.cards.json", minimal(card(in_chapter="we **fall back on** it. Don\u2019t wait.")))
+        invented = self.write("b.cards.json", minimal(card(in_chapter="This is not in the chapter.")))
+        page = self.dir / "chapter.html"
+        page.write_text("<p>So we <em>fall back on</em> it. Don&rsquo;t wait.</p>", encoding="utf-8")
+        docx = word_file(self.dir / "chapter.docx",
+                         "<w:p><w:r><w:t>So we fall back on it. Don\u2019t wait.</w:t></w:r></w:p>")
+        for source in (page, docx):
+            done = self.run_cli(spec, "--check", "--source", source)
+            self.assertEqual(done.returncode, 0, f"{source.name}: {done.stderr}")
+            done = self.run_cli(invented, "--check", "--source", source)
+            self.assertEqual(done.returncode, 1, source.name)
+            self.assertIn("not in the source", done.stderr)
+        docx.write_text("not a zip file", encoding="utf-8")
+        done = self.run_cli(spec, "--check", "--source", docx)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("error: cannot read", done.stderr)
 
     def test_check_writes_nothing(self):
         spec = self.write("a.cards.json", minimal())

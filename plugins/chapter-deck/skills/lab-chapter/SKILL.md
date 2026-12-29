@@ -70,6 +70,10 @@ python3 LABS check <spec> --source <chapter text file>
 python3 LABS plan <spec>
 ```
 
+`--source` takes the chapter's own file if it is Markdown, text, HTML, Word (`.docx`) or the XHTML of an
+EPUB chapter: the script reads the words and leaves out the markup, so quote the words as they read. For a
+PDF, photos or pasted text, save the text to a temporary file and use that.
+
 Fix every error and warning in `check`. Then **paste the output of `plan` into your reply**, word for word:
 the reader may not see tool output, and this way the plan in the chat is the saved one. At most one short
 sentence goes before it. Then ask one question: does the reader approve it, or what should change (drop or

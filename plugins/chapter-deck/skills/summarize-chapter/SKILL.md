@@ -107,7 +107,7 @@ Apply this to **all** slide text: summaries, points, definitions and takeaways.
    - [ ] Big idea plus 3–7 concepts cover the whole chapter, not just its start.
    - [ ] Every technical term on a slide is either in a Jargon buster or explained in place.
    - [ ] No definition uses an unexplained technical word.
-   - [ ] Every quote on a slide really appears in the chapter text (Grep the source if you can; for a URL, run the quote check in `references/web-pages.md`).
+   - [ ] Every quote on a slide really appears in the chapter text (Grep the source if you can; for a URL, run the quote check in `references/web-pages.md`). In an HTML or Word file, tags can split a sentence: if Grep finds nothing, compare with the words you read before you change a quote.
    - [ ] Your own slide text has no phrasal verbs or idioms.
    - [ ] No invented examples under "From the chapter".
 5. Tell the user the HTML path and how to use it: open it in a browser, use ← → (or the on-screen

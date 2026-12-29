@@ -19,8 +19,11 @@ import signal
 import subprocess
 import sys
 import tempfile
+import zipfile
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import quote
+from xml.etree import ElementTree
 
 # The one-line explanation of each lab type, as the lab sheet shows it.
 TYPES = {
@@ -66,6 +69,63 @@ def is_texts(value) -> bool:
 
 def is_minutes(value) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value >= 1
+
+
+# A tag in this set ends a line of text. Any other tag may sit inside a sentence, or even inside a word.
+BLOCK_TAGS = frozenset("address article aside blockquote body br caption dd div dl dt figcaption figure footer "
+                       "h1 h2 h3 h4 h5 h6 header hr li main nav ol p pre section summary table td th title tr ul".split())
+
+
+class PageText(HTMLParser):
+    """The text of an HTML page, with entities decoded and scripts and styles left out."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.hidden = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style"):
+            self.hidden += 1
+        elif tag in BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style"):
+            self.hidden = max(0, self.hidden - 1)
+        elif tag in BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        if not self.hidden:
+            self.parts.append(data)
+
+
+def source_text(path: Path) -> str:
+    """The words of a chapter file: HTML and Word files lose their markup. Raises OSError or ValueError.
+
+    The same in all three checking scripts: a test keeps them equal.
+    """
+    kind = path.suffix.lower()
+    if kind == ".docx":
+        try:
+            with zipfile.ZipFile(path) as archive:
+                root = ElementTree.fromstring(archive.read("word/document.xml"))
+        except (zipfile.BadZipFile, KeyError, ElementTree.ParseError) as e:
+            raise ValueError(f"not a Word document: {e}") from e
+        marks = {"p": "\n", "br": "\n", "cr": "\n", "tab": " ", "noBreakHyphen": "-"}
+        parts = []
+        for element in root.iter():
+            name = element.tag.rsplit("}", 1)[-1]
+            parts.append((element.text or "") if name == "t" else marks.get(name, ""))
+        return "".join(parts)
+    text = path.read_text("utf-8")
+    if kind not in (".html", ".htm", ".xhtml"):
+        return text
+    page = PageText()
+    page.feed(text)
+    page.close()
+    return "".join(page.parts)
 
 
 def flatten(text: str) -> str:
@@ -281,9 +341,9 @@ def load(path: Path, source: Path | None = None) -> dict:
 
 def read_source(path: Path) -> str:
     try:
-        return path.read_text("utf-8")
-    except (OSError, UnicodeDecodeError) as e:
-        raise LabError(f"can't read {path} as text: {e}") from e
+        return source_text(path)
+    except (OSError, ValueError) as e:
+        raise LabError(f"can't read {path}: {e}") from e
 
 
 def write_atomic(path: Path, text: str) -> None:
@@ -557,7 +617,7 @@ def main(argv: list[str] | None = None) -> int:
         return c
 
     c = command("check", cmd_check, "check a spec")
-    c.add_argument("--source", type=Path, help="chapter text, to check that every evidence quote is in it")
+    c.add_argument("--source", type=Path, help="chapter file (Markdown, text, HTML or Word), to check that every evidence quote is in it")
     command("plan", cmd_plan, "show the plan as Markdown, without any build field")
     r = command("render", cmd_render, "write the lab sheet, the solutions, and the reader's copy of each new lab")
     r.add_argument("--fresh", metavar="LAB", action="append", default=[],

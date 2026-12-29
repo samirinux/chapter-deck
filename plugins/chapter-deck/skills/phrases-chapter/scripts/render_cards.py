@@ -16,9 +16,12 @@ import html
 import json
 import re
 import sys
+import zipfile
 from dataclasses import dataclass, field
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree
 
 TYPES = ("phrasal verb", "idiom")
 THEMES = ("dark", "light")
@@ -53,6 +56,63 @@ def _opt_str(obj: dict[str, Any], key: str, path: str, report: Report) -> str:
         report.errors.append(f"{path}.{key}: must be a string if present")
         return ""
     return value.strip()
+
+
+# A tag in this set ends a line of text. Any other tag may sit inside a sentence, or even inside a word.
+BLOCK_TAGS = frozenset("address article aside blockquote body br caption dd div dl dt figcaption figure footer "
+                       "h1 h2 h3 h4 h5 h6 header hr li main nav ol p pre section summary table td th title tr ul".split())
+
+
+class PageText(HTMLParser):
+    """The text of an HTML page, with entities decoded and scripts and styles left out."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.hidden = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style"):
+            self.hidden += 1
+        elif tag in BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style"):
+            self.hidden = max(0, self.hidden - 1)
+        elif tag in BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        if not self.hidden:
+            self.parts.append(data)
+
+
+def source_text(path: Path) -> str:
+    """The words of a chapter file: HTML and Word files lose their markup. Raises OSError or ValueError.
+
+    The same in all three checking scripts: a test keeps them equal.
+    """
+    kind = path.suffix.lower()
+    if kind == ".docx":
+        try:
+            with zipfile.ZipFile(path) as archive:
+                root = ElementTree.fromstring(archive.read("word/document.xml"))
+        except (zipfile.BadZipFile, KeyError, ElementTree.ParseError) as e:
+            raise ValueError(f"not a Word document: {e}") from e
+        marks = {"p": "\n", "br": "\n", "cr": "\n", "tab": " ", "noBreakHyphen": "-"}
+        parts = []
+        for element in root.iter():
+            name = element.tag.rsplit("}", 1)[-1]
+            parts.append((element.text or "") if name == "t" else marks.get(name, ""))
+        return "".join(parts)
+    text = path.read_text("utf-8")
+    if kind not in (".html", ".htm", ".xhtml"):
+        return text
+    page = PageText()
+    page.feed(text)
+    page.close()
+    return "".join(page.parts)
 
 
 def flatten(text: str) -> str:
@@ -241,7 +301,9 @@ html.js .face{-webkit-backface-visibility:hidden;backface-visibility:hidden;tran
 html.js .face.back{transform:rotateY(180deg)}
 html.js .card.flipped .face.front{transform:rotateY(-180deg)}
 html.js .card.flipped .face.back{transform:none}
-@media (prefers-reduced-motion: reduce){html.js .face{transition:none}}
+/* A click starts its turn a little later, so the second press of a double-click lands on the same side. */
+html.js .card.by-click .face{transition-delay:.2s}
+@media (prefers-reduced-motion: reduce){html.js .face{transition-duration:0s}}
 #nav{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:6px;border-radius:10px;background:var(--nav);z-index:2}
 #nav button{font:inherit;font-size:16px;color:var(--nav-ink);background:none;border:0;border-radius:6px;padding:6px 14px;cursor:pointer}
 #nav button:hover{background:var(--nav-hover)}
@@ -294,10 +356,21 @@ html:not(.js) #nav{display:none}
     count.textContent=(i+1)+' / '+cards.length;
     if(location.hash!=='#'+(i+1))history.replaceState(null,'','#'+(i+1));
   }
-  function turn(){var c=cards[i];setSide(c,!c.classList.contains('flipped'));}
+  function turn(){var c=cards[i];c.classList.remove('by-click');setSide(c,!c.classList.contains('flipped'));}
   cards.forEach(function(c){
     setSide(c,false);
-    c.addEventListener('click',function(){setSide(c,!c.classList.contains('flipped'));});
+    c.addEventListener('click',function(){
+      var s=getSelection();
+      if(String(s).trim()&&s.containsNode(c,true)){
+        // The reader is selecting words, not asking to turn. Show the side that holds them,
+        // because the first click of a double-click has already turned the card.
+        if(c.querySelector('.back').contains(s.anchorNode))setSide(c,true);
+        else if(c.querySelector('.front').contains(s.anchorNode))setSide(c,false);
+        return;
+      }
+      c.classList.add('by-click');
+      setSide(c,!c.classList.contains('flipped'));
+    });
   });
   document.addEventListener('keydown',function(e){
     if(e.altKey||e.ctrlKey||e.metaKey)return;
@@ -341,7 +414,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("spec", type=Path, help="card spec JSON file")
     ap.add_argument("-o", "--output", type=Path, help="output HTML path (default: the spec's name with .html)")
     ap.add_argument("--check", action="store_true", help="validate only; do not write HTML")
-    ap.add_argument("--source", type=Path, help="the chapter text: every in_chapter quote must be in it")
+    ap.add_argument("--source", type=Path, help="the chapter file (Markdown, text, HTML or Word): every in_chapter quote must be in it")
     ap.add_argument(
         "--theme",
         choices=THEMES,
@@ -357,8 +430,8 @@ def main(argv: list[str] | None = None) -> int:
     source = None
     if args.source is not None:
         try:
-            source = args.source.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as exc:
+            source = source_text(args.source)
+        except (OSError, ValueError) as exc:
             print(f"error: cannot read {args.source}: {exc}", file=sys.stderr)
             return 2
 
