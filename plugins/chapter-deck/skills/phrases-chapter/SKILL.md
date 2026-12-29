@@ -73,9 +73,11 @@ idioms: use plain words, short sentences, and digits for numbers.
    [examples/sample-cards.json](examples/sample-cards.json), was made from
    [../summarize-chapter/examples/sample-chapter.md](../summarize-chapter/examples/sample-chapter.md).
    Read both the first time you use this skill.
-2. Check it: `python3 CARDS <spec>.cards.json --check --source <chapter text file>`. This confirms that
-   every `in_chapter` is really in the chapter. For a PDF, an EPUB, photos or pasted text, save the text
-   to a temporary file and use that. For a URL, run the quote check in
+2. Check it: `python3 CARDS <spec>.cards.json --check --source <chapter file>`. This confirms that
+   every `in_chapter` is really in the chapter. Give it a Markdown, text, HTML or Word (`.docx`) chapter
+   as the file itself, and the XHTML file of an EPUB chapter: the script reads the words and leaves out
+   the markup, so quote the words as they read. For a PDF, photos or pasted text, save the text to a
+   temporary file and use that. For a URL, run the quote check in
    [../summarize-chapter/references/web-pages.md](../summarize-chapter/references/web-pages.md) while the
    tab is still open, and leave out `--source`. Fix every `error`. Treat `warning`s as fixes too, unless
    you have a clear reason to keep them.

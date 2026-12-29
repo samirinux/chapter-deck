@@ -48,6 +48,7 @@ the chapter's phrasal verbs and idioms into flip cards, one page per chapter:
   uses it, a new example, and a grammar note when there is one.
 - **One card at a time.** Turn a card with Space or a click. ← → move between cards, Home and End go to the first and
   last card, **T** switches the theme, and **P** prints every card with both sides.
+- **Words you can select.** Drag over words or double-click one, for example to look it up: the card doesn't turn.
 - **Checked against the chapter.** Each quote is checked against the chapter text. Technical terms never become cards:
   the Jargon buster of a deck explains those.
 
@@ -173,7 +174,8 @@ python3 skills/summarize-chapter/scripts/render_deck.py my-chapter.deck.json --t
 
 The cards work the same way. Claude writes a JSON spec, and the bundled `scripts/render_cards.py` (Python 3.11+,
 standard library only) checks it and renders the page. With `--source`, it also checks that every quote is in the
-chapter text.
+chapter. The `--source` of all three checking scripts can be a Markdown, text, HTML (`.html`, `.htm`, `.xhtml`) or
+Word (`.docx`) file. In HTML and Word files, the words are compared, not the markup.
 
 ```bash
 python3 skills/phrases-chapter/scripts/render_cards.py my-chapter.cards.json --check --source my-chapter.md

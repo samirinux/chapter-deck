@@ -50,8 +50,10 @@ finds and opens links, and checks quotes. The JavaScript runs in Node.js against
 those tests are skipped.
 
 `tests/test_card_page.py` opens a flip-card page in headless Chrome, the same way, and checks that a card turns with
-Space, Enter or a click, that the arrows and the address move between cards, and that print and a page without
-JavaScript show both sides. Without Chrome or Chromium, those tests are skipped.
+Space, Enter or a click, that selecting words doesn't turn it, that the arrows and the address move between cards,
+and that print and a page without JavaScript show both sides. Without Chrome or Chromium, those tests are skipped.
+The tests select words from JavaScript, so after a change to the click handler, also drag over words and
+double-click one with a real mouse, on both sides of a card.
 
 `tests/test_labs.py` runs small Python labs for real: it builds labs in a temporary folder and checks that
 `labs.py verify` accepts a good lab and reports a lab whose check fails with its solution, passes with its

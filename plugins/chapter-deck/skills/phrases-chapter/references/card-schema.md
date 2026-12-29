@@ -47,4 +47,4 @@ Strings are plain text. Only `**bold**` and `*italic*` are interpreted; everythi
 - Exit code 2: the spec or the `--source` file can't be read.
 - Without `--source`, the `ok:` line says that the quotes were not checked. With it, every `in_chapter`
   is compared with the chapter, ignoring case, line breaks, Markdown marks, curly quotes and a hyphen at a
-  line end.
+  line end. An `.html`, `.htm`, `.xhtml` or `.docx` file is read as its words, without the markup.
