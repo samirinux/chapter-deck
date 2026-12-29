@@ -22,8 +22,8 @@ that reading did not.
 - **3–6 labs, about 60–90 minutes in total,** unless the reader asks for something else. At most one
   `small-build`, because it is the longest type. Mix the types when the concepts allow it. Keep the
   chapter's order.
-- **The task is a new situation, not the chapter's own example,** like the `apply` problems of
-  `practice-chapter`. But it needs nothing that the chapter doesn't teach.
+- **The task is a new situation, not the chapter's own example,** like the new-situation questions of a
+  `practice-chapter` quiz. But it needs nothing that the chapter doesn't teach.
 - **Checks give the same result every time:** no clock, no network, no random numbers without a fixed seed.
 - **Language:** the chapter's own language and version. For a chapter without code, the reader's language,
   or Python if you don't know it. Say which one in the plan, so the reader can change it. A check uses only
