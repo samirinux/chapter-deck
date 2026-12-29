@@ -31,7 +31,7 @@ def load(name, path):
 
 rc = load("render_cards", SCRIPT)
 rd = load("render_deck", SKILLS / "summarize-chapter/scripts/render_deck.py")
-practice = load("practice", SKILLS / "practice-chapter/scripts/practice.py")
+render_quiz = load("render_quiz", SKILLS / "practice-chapter/scripts/render_quiz.py")
 labs = load("labs", SKILLS / "lab-chapter/scripts/labs.py")
 
 
@@ -114,7 +114,7 @@ class SourceTextTests(unittest.TestCase):
                    self.file("s.md", "**F** &amp; G"),
                    word_file(self.dir / "s.docx", "<w:p><w:r><w:t>H</w:t><w:noBreakHyphen/><w:t>I</w:t></w:r></w:p>"))
         for path in samples:
-            self.assertEqual(rc.source_text(path), practice.source_text(path), path.name)
+            self.assertEqual(rc.source_text(path), render_quiz.source_text(path), path.name)
             self.assertEqual(rc.source_text(path), labs.source_text(path), path.name)
 
 
@@ -211,7 +211,7 @@ class SourceTests(unittest.TestCase):
     def test_flatten_is_the_same_in_all_three_scripts(self):
         for sample in ("A \u2018B\u2019 \u201cC\u201d", "soft\u00adhyphen \u2013 and \u2014 dash", "line-\nend",
                        "**bold** _it_ `code`", "  Two\n\nParagraphs  ", "Stra\u00dfe"):
-            self.assertEqual(rc.flatten(sample), practice.flatten(sample), sample)
+            self.assertEqual(rc.flatten(sample), render_quiz.flatten(sample), sample)
             self.assertEqual(rc.flatten(sample), labs.flatten(sample), sample)
 
     def test_inline_is_the_same_as_in_the_deck_renderer(self):

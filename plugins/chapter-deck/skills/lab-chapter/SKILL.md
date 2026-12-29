@@ -1,6 +1,6 @@
 ---
 name: lab-chapter
-description: Make hands-on labs for a chapter of a technical or programming book, so the reader learns by doing and not only by reading. Reads the chapter and proposes a plan first (which concepts get a lab, the type of each lab, the language and setup, how each result is checked, and the time), then waits for the reader to approve or change it. After approval it writes the labs, with starter code, a check the reader runs, hints, and solutions in separate files, and proves that every check works. Use when the user asks for labs, hands-on or coding exercises, or practice by doing for a chapter of a technical book (PDF, EPUB, Markdown, text, HTML or Word file, web page URL, pasted text, or a paper book), or wants to change labs that this skill made. For quiz questions and spaced review, use practice-chapter. For slides or a summary, use summarize-chapter.
+description: Make hands-on labs for a chapter of a technical or programming book, so the reader learns by doing and not only by reading. Reads the chapter and proposes a plan first (which concepts get a lab, the type of each lab, the language and setup, how each result is checked, and the time), then waits for the reader to approve or change it. After approval it writes the labs, with starter code, a check the reader runs, hints, and solutions in separate files, and proves that every check works. Use when the user asks for labs, hands-on or coding exercises, or practice by doing for a chapter of a technical book (PDF, EPUB, Markdown, text, HTML or Word file, web page URL, pasted text, or a paper book), or wants to change labs that this skill made. For a quiz on the chapter's ideas, use practice-chapter. For slides or a summary, use summarize-chapter.
 argument-hint: "<path-or-URL-of-book-or-chapter> [chapter number or title]"
 ---
 
@@ -141,7 +141,7 @@ Say, in short:
 - how to start lab 1: open a terminal in `chapter-labs/`, follow the steps in the lab sheet, then run the check. Copy
   the command from the lab sheet, exactly, in a code block;
 - not to open the solutions file before trying each lab;
-- the total time, and the concepts left out, with `/chapter-deck:practice-chapter` for spaced review of them.
+- the total time, and the concepts left out, with `/chapter-deck:practice-chapter` for a quiz on them.
 
 Give away nothing about a lab: name it by its title only. Don't describe its bug, its traps or what to look for.
 End with one line that offers changes.

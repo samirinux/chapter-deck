@@ -129,7 +129,7 @@ def source_text(path: Path) -> str:
 
 
 def flatten(text: str) -> str:
-    """Remove differences that come from layout, not from wording. Same as practice.py: a test keeps them equal."""
+    """Remove differences that come from layout, not from wording. Same as render_quiz.py: a test keeps them equal."""
     for old, new in (("\u2018", "'"), ("\u2019", "'"), ("\u201c", '"'), ("\u201d", '"'),
                      ("\u00ad", ""), ("\u2013", "-"), ("\u2014", "-")):
         text = text.replace(old, new)
@@ -411,7 +411,7 @@ def lab_sheet(spec: dict, base: Path) -> str:
         out += [f"- **{e['concept']}**: {e['reason']}" for e in spec["left_out"]]
         out.append("")
     out += ["## Remember it later", "",
-            "For these ideas, and for spaced review of the whole chapter, use `/chapter-deck:practice-chapter`.", ""]
+            "To test yourself on these ideas and on the whole chapter, make a quiz with `/chapter-deck:practice-chapter`.", ""]
     return "\n".join(out)
 
 

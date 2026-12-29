@@ -6,8 +6,8 @@
 
 A Claude Code plugin marketplace with one plugin, [`chapter-deck`](plugins/chapter-deck/README.md).
 It summarises a book chapter's main concepts as a slide deck for non-native English readers, with
-**Jargon buster** side boxes. It can also make flip cards of the chapter's phrasal verbs and idioms. It can also coach you through the
-chapter with problems to recall, explain and apply, and bring them back on later days. For a chapter of a
+**Jargon buster** side boxes. It can also make flip cards of the chapter's phrasal verbs and idioms. It can also make a quiz page of
+True/False and multiple-choice questions that works offline, also on a phone. For a chapter of a
 technical book, it can propose hands-on labs, wait for your approval, and then build them with a check that you
 run.
 
@@ -31,7 +31,7 @@ From a local checkout, use `/plugin marketplace add ./path/to/chapter-deck` inst
 ## Develop
 
 ```bash
-python3 -m unittest discover -s tests -v                # renderer, card, layout, web-page, practice, labs and eval-fixture tests
+python3 -m unittest discover -s tests -v                # renderer, card, quiz, layout, web-page, labs and eval-fixture tests
 claude plugin validate plugins/chapter-deck --strict   # manifest + skill checks
 claude plugin validate . --strict                      # marketplace checks
 ```
@@ -55,6 +55,12 @@ and that print and a page without JavaScript show both sides. Without Chrome or 
 The tests select words from JavaScript, so after a change to the click handler, also drag over words and
 double-click one with a real mouse, on both sides of a card.
 
+`tests/test_quiz_page.py` opens a quiz page in headless Chrome at the size of a phone, with JavaScript off, and uses
+it with real taps and keys. It checks the feedback, the score, that the first answer is final, "Start again", the
+layout, and the message for an old browser. Without Chrome or Chromium, or on Windows, those tests are skipped. They
+can't test the file preview of an iPhone, so before a release, try the page on one:
+`python3 plugins/chapter-deck/skills/practice-chapter/scripts/render_quiz.py plugins/chapter-deck/skills/practice-chapter/examples/sample-quiz.json -o sample-quiz.html`.
+
 `tests/test_labs.py` runs small Python labs for real: it builds labs in a temporary folder and checks that
 `labs.py verify` accepts a good lab and reports a lab whose check fails with its solution, passes with its
 starter, or takes too long. The example labs of the skill are verified the same way.
@@ -72,8 +78,8 @@ use the installed skill, which may be an older copy.
 | D, late text | `http://localhost:8765/late.html`, served with `python3 -m http.server 8765 --directory tests/pages`. The text comes in 10 `<article>` parts: the first after 3 seconds, the others as you scroll. | It reads all 10 parts. |
 | E, reader app | `https://futurepress.github.io/epub.js/examples/spreads.html`, chapter 1 | It stops and asks for a file or pasted text. It doesn't turn pages or read the frame in another way. |
 
-`tests/evals/` checks how Claude behaves with the skills, for example that `practice-chapter` doesn't give
-away an answer, that `summarize-chapter` asks for a review and applies changes to the deck spec, and that `phrases-chapter` makes cards of the chapter's English and not of its ideas, that an old deck's change offers cards
+`tests/evals/` checks how Claude behaves with the skills, for example that `practice-chapter` makes a quiz without giving
+away an answer, changes one question when asked, and leaves the files of old chat sessions alone, that `summarize-chapter` asks for a review and applies changes to the deck spec, and that `phrases-chapter` makes cards of the chapter's English and not of its ideas, that an old deck's change offers cards
 without making them, that `lab-chapter` shows a plan and stops, changes the plan when asked, builds and verifies the labs only after
 approval, and says no to a chapter that isn't technical. Each
 case is one user turn, and any earlier state (such as a deck from a previous round) comes from the case's
@@ -91,6 +97,12 @@ To run only the deck review cases, once and without the no-plugin baseline:
 
 ```bash
 claude plugin eval "$tmp/chapter-deck" --scaffold --allow-tools Write Edit Bash --case 'deck-*' --runs 1 --ablation none --no-publish
+```
+
+The quiz cases work the same way:
+
+```bash
+claude plugin eval "$tmp/chapter-deck" --scaffold --allow-tools Write Edit Bash --case 'quiz-*' --runs 1 --ablation none --no-publish
 ```
 
 The card cases work the same way:

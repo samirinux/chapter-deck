@@ -32,7 +32,7 @@ def load(name, path):
     return module
 
 
-practice = load("practice", SKILLS / "practice-chapter/scripts/practice.py")
+render_quiz = load("render_quiz", SKILLS / "practice-chapter/scripts/render_quiz.py")
 labs = load("labs", SKILL / "scripts/labs.py")
 
 STARTER = "def add(a, b):\n    total = int(a) - int(b)\n    return total\n"
@@ -183,10 +183,10 @@ class CheckPlanTests(Workspace):
         spec["labs"][0]["evidence"] = "it's a cache hit, the application wins"
         self.assertEqual(self.errors(spec, "So it\u2019s a *cache\nhit*, the appli-\ncation wins."), "")
 
-    def test_flatten_is_the_same_as_practice_flatten(self):
+    def test_flatten_is_the_same_as_in_the_quiz_renderer(self):
         for text in ("It\u2019s a *cache*\nhit \u2014 the appli-\ncation", "read-\nheavy `x`_y_", "\u201cQuoted\u201d  text\u00ad",
                      "plain"):
-            self.assertEqual(labs.flatten(text), practice.flatten(text), repr(text))
+            self.assertEqual(labs.flatten(text), render_quiz.flatten(text), repr(text))
 
     def test_evidence_is_optional_only_for_general_knowledge(self):
         spec = plan()

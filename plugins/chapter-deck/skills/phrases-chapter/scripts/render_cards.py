@@ -116,7 +116,7 @@ def source_text(path: Path) -> str:
 
 
 def flatten(text: str) -> str:
-    """Remove differences that come from layout, not from wording. Same as practice.py: a test keeps them equal."""
+    """Remove differences that come from layout, not from wording. Same as render_quiz.py: a test keeps them equal."""
     for old, new in (("\u2018", "'"), ("\u2019", "'"), ("\u201c", '"'), ("\u201d", '"'),
                      ("\u00ad", ""), ("\u2013", "-"), ("\u2014", "-")):
         text = text.replace(old, new)

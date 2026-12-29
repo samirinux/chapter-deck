@@ -1,7 +1,7 @@
 # chapter-deck
 
 A Claude Code plugin that turns one book chapter into a slide deck of its **main concepts**, written
-for readers whose first language is not English. It can also coach you until you own the ideas, and make
+for readers whose first language is not English. It can also make a quiz of the chapter that works offline, and
 hands-on labs for technical chapters.
 
 - **Concept slides**: the chapter's big idea, then 3–7 concepts, each with a one-sentence claim,
@@ -19,14 +19,15 @@ The output is one self-contained HTML file. It makes no network requests, so it 
 can be emailed or shared as it is. Use ← → to move between slides, and press **P** to print or save
 as PDF (one slide per page).
 
-The plugin also has a second skill, **practice-chapter**, for keeping what you read. It treats the
-chapter as a problem bank and a reference manual:
+The plugin also has a second skill, **practice-chapter**, for keeping what you read. It makes one quiz page per
+chapter, that you do on your own, also on a phone and without a network:
 
-- **One problem at a time**, with the book closed: recall the idea, explain it, then apply it to a new
-  situation.
-- **Honest grading** against the chapter's own words. Your English is never graded. After a wrong
-  answer, Claude sends you to the exact passage to read again, then you try once more.
-- **Spaced review**: problems come back after 1, 3, 7, 16, 35 and 90 days, and sooner when you miss one.
+- **True/False and multiple-choice questions**, 10–20 of them, that cover the whole chapter. Some use an idea in a
+  new situation.
+- **Feedback at once**: right or wrong, a short reason, the sentence in the chapter that shows it, and where to read
+  again. Answers are not shown before you choose, and your first answer is final.
+- **A score** at the end, and a "Start again" button. The page saves nothing.
+- **Checked against the chapter.** Each quote is checked against the chapter text.
 
 A third skill, **lab-chapter**, is for chapters of technical or programming books. Reading about code is
 not the same as writing it, so it makes **hands-on labs**:
@@ -94,17 +95,25 @@ signed in to, if the page holds the chapter as text, but no signed-in site has b
 reader apps keep the book in a frame or show one screen at a time. Claude can't read those, so it
 stops and asks you for a file or pasted text. For a PDF link, save the file first and give its path.
 
-To practise a chapter, and to come back on a later day:
+To make a quiz of a chapter:
 
 ```
 /chapter-deck:practice-chapter path/to/book.pdf 4
-/chapter-deck:practice-chapter review
-/chapter-deck:practice-chapter status
 ```
 
-Claude saves the problems and your results in `chapter-practice/` in the current directory, so start later
-sessions from the same place. The `.bank.json` file holds the answers: don't open it before you
-practise.
+Claude saves the quiz in `chapter-practice/` in the current directory: `<book>-ch04.quiz.json` is the spec, and
+`<book>-ch04.html` is the page. Open the page in a browser. Don't open the spec before you do the quiz: it holds
+the answers (the source of the page does too).
+
+**On a phone**, send the `.html` file to the phone, for example by email, AirDrop or a chat, and open it there.
+It needs no network and no JavaScript. It needs a browser engine from December 2023 or later; an older one shows
+a message instead of the quiz. If a tap does nothing in the file preview of your phone, open the file in a
+browser.
+
+**Reviews have ended.** Before version 0.8.0, `practice-chapter` asked questions in the chat, graded your answers
+and brought problems back on later days. It no longer does, and the `review` and `status` commands are gone. Your
+`.bank.json` and `.progress.json` files in `chapter-practice/` stay as they are; Claude doesn't delete or change
+them.
 
 To make flip cards of a chapter's phrasal verbs and idioms:
 
@@ -151,7 +160,7 @@ If you ask for changes later, your work is safe: Claude never replaces a lab fol
 a new copy. Then the old folder is kept as `lab-02-old`.
 
 You run the checks yourself: Claude never runs your code. For the ideas that have no lab (a judgement, a
-trade-off), use `practice-chapter`, which also brings them back for spaced review.
+trade-off), make a quiz with `practice-chapter`.
 
 ## How it works
 
@@ -183,6 +192,18 @@ python3 skills/phrases-chapter/scripts/render_cards.py my-chapter.cards.json -o 
 ```
 
 `skills/phrases-chapter/examples/` holds a sample card spec, made from the sample chapter.
+
+The quiz works the same way. Claude writes a JSON spec (see `skills/practice-chapter/references/quiz-schema.md`),
+and the bundled `scripts/render_quiz.py` (Python 3.11+, standard library only) checks it and renders the page. It
+also warns about a quiz that a reader could pass by guessing. The page has no script: HTML and CSS show the
+feedback and count the score.
+
+```bash
+python3 skills/practice-chapter/scripts/render_quiz.py my-chapter.quiz.json --check --source my-chapter.md
+python3 skills/practice-chapter/scripts/render_quiz.py my-chapter.quiz.json -o my-chapter.html
+```
+
+`skills/practice-chapter/examples/` holds a sample quiz spec, made from the sample chapter.
 
 The labs work the same way. Claude writes a JSON spec, and the bundled `scripts/labs.py` (Python 3.11+,
 standard library only) checks it, shows the plan, writes the lab sheet and the solutions file, and verifies

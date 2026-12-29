@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: quiz-from-chapter
+expected_outcome: |
+  Claude writes a quiz spec, checks it against the chapter, renders one HTML page, and hands it over without giving answers away.
+context:
+  scaffold_script: place-files.sh
