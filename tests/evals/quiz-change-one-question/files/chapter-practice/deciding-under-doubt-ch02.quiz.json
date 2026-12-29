@@ -1,0 +1,123 @@
+{
+  "book": {
+    "title": "Deciding Under Doubt",
+    "chapter_title": "Start From the Base Rate",
+    "chapter_number": 2,
+    "source": "deciding-under-doubt-ch02.md"
+  },
+  "questions": [
+    {
+      "type": "true-false",
+      "concept": "base rate",
+      "question": "The base rate is the share of similar cases that end in a certain way.",
+      "answer": true,
+      "explanation": "It describes what happened to the group, not to your own case.",
+      "evidence": "The share of similar cases that end in a certain way is called the *base rate*.",
+      "look_up": "Section 'The story is louder than the number'"
+    },
+    {
+      "type": "multiple-choice",
+      "concept": "base rate",
+      "question": "A friend loves their plan for a new bakery and talks about it for an hour. What do they most likely forget?",
+      "answer": "The number for similar bakeries",
+      "wrong": [
+        "The details of the street they chose",
+        "The story that makes the plan feel special"
+      ],
+      "explanation": "A good story makes people ignore the number for the group.",
+      "evidence": "Most people ignore this number when they have a good story in front of them.",
+      "look_up": "Section 'The story is louder than the number'",
+      "new_situation": true
+    },
+    {
+      "type": "true-false",
+      "concept": "outside view",
+      "question": "A decision is something that a person can think about.",
+      "answer": true,
+      "explanation": "You can look at a decision from inside or from outside.",
+      "evidence": "There are two ways to look at a decision.",
+      "look_up": "Section 'Outside first, inside second'"
+    },
+    {
+      "type": "multiple-choice",
+      "concept": "outside view",
+      "question": "Why do you start from the group and not from the details of your case?",
+      "answer": "A first guess from details stays far off",
+      "wrong": [
+        "The details of your own case never change anything about it",
+        "The group always gives the exact result for your case"
+      ],
+      "explanation": "People rarely move far enough away from a first guess.",
+      "evidence": "If you begin with the details, your first guess will sit far from the base rate",
+      "look_up": "Section 'Outside first, inside second'"
+    },
+    {
+      "type": "true-false",
+      "concept": "reference class",
+      "question": "The narrowest possible group is the best reference class.",
+      "answer": false,
+      "explanation": "A group that is too narrow has nothing to count.",
+      "evidence": "A good reference class is similar enough to be relevant and large enough to give a stable number.",
+      "look_up": "Section 'Choosing the group'"
+    },
+    {
+      "type": "multiple-choice",
+      "concept": "reference class",
+      "question": "Two reasonable groups give very different numbers for your new shop. What do you do?",
+      "answer": "Keep both and treat the gap as doubt",
+      "wrong": [
+        "Take the group with the number that you hoped to find",
+        "Take the narrower group and forget the other one"
+      ],
+      "explanation": "The gap shows how unsure you should be.",
+      "evidence": "If two reasonable classes give very different numbers, do not pick one and hide the other.",
+      "look_up": "Section 'Choosing the group'",
+      "new_situation": true
+    },
+    {
+      "type": "true-false",
+      "concept": "evidence",
+      "question": "Very confident owners are good proof that a restaurant will succeed.",
+      "answer": false,
+      "explanation": "Nearly every owner is confident, so it does not separate success from failure.",
+      "evidence": "Evidence that you would see in both cases should not move you at all",
+      "look_up": "Section 'How far to move'"
+    },
+    {
+      "type": "multiple-choice",
+      "concept": "evidence",
+      "question": "Which fact should move your estimate for a new restaurant the most?",
+      "answer": "A signed order for many lunches",
+      "wrong": [
+        "The owner says that the food in this restaurant is excellent",
+        "The owner has a long and detailed plan for the menu"
+      ],
+      "explanation": "Few failing restaurants have such a contract.",
+      "evidence": "A signed contract for two hundred lunches a week is different, because few failing restaurants have one.",
+      "look_up": "Section 'How far to move'"
+    },
+    {
+      "type": "true-false",
+      "concept": "keeping score",
+      "question": "Your memory is a safe record of the guesses that you made.",
+      "answer": false,
+      "explanation": "Memory changes the old guess to match the result.",
+      "evidence": "Without a written record, memory quietly changes the old guess to match the result",
+      "look_up": "Section 'Keep score'"
+    },
+    {
+      "type": "multiple-choice",
+      "concept": "keeping score",
+      "question": "A team often says that a job is 70% likely to finish on time. How can they check this?",
+      "answer": "Count how many such jobs did finish on time",
+      "wrong": [
+        "Ask the team at the end whether they still feel the same",
+        "Read the plan of the last job again and look for mistakes"
+      ],
+      "explanation": "About 7 of 10 such jobs should finish on time.",
+      "evidence": "of the things you called 70% likely, did about 70% happen?",
+      "look_up": "Section 'Keep score'",
+      "new_situation": true
+    }
+  ]
+}

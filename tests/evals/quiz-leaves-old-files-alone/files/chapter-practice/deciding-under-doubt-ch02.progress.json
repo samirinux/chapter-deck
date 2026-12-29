@@ -1,0 +1,16 @@
+{
+  "problems": {
+    "p04": {
+      "box": 1,
+      "due": "2026-12-21",
+      "attempts": [
+        {
+          "date": "2026-12-20",
+          "result": "got",
+          "helped": false,
+          "said": "inside = details of my case, outside = what happened to similar cases"
+        }
+      ]
+    }
+  }
+}
