@@ -1,0 +1,146 @@
+{
+  "book": {
+    "title": "Systems That Hold Up",
+    "chapter_title": "Caching",
+    "chapter_number": 4,
+    "source": "../summarize-chapter/examples/sample-chapter.md"
+  },
+  "questions": [
+    {
+      "type": "true-false",
+      "concept": "why cache",
+      "question": "Data that is read very often and changed rarely is a good thing to cache.",
+      "answer": true,
+      "explanation": "The answer stays the same for many reads, so keeping it saves work.",
+      "evidence": "if the same data is read ten times for every one time it is written, it is a candidate for caching",
+      "look_up": "Section 'Why remember anything?'"
+    },
+    {
+      "type": "multiple-choice",
+      "concept": "why cache",
+      "question": "Why can a cache make a slow page faster?",
+      "answer": "Memory is much faster than the database",
+      "wrong": [
+        "The database gets a bigger disk for its data",
+        "The page asks for a smaller number of things"
+      ],
+      "explanation": "Reading from memory takes far less time than asking the database again.",
+      "evidence": "Reading from memory takes microseconds; a round trip to the database can take milliseconds.",
+      "look_up": "Section 'Why remember anything?'"
+    },
+    {
+      "type": "multiple-choice",
+      "concept": "hit ratio",
+      "question": "A team makes its cache ten times bigger, but the database is as busy as before. What should the team measure?",
+      "answer": "The share of requests the cache answers",
+      "wrong": [
+        "The amount of memory that the cache uses now",
+        "The number of entries that the cache can hold"
+      ],
+      "explanation": "Size does not show that a cache helps. The share of requests that it answers does.",
+      "evidence": "Do not judge a cache by its size. Judge it by its hit ratio.",
+      "look_up": "Section 'Hits, misses and the hit ratio'",
+      "new_situation": true
+    },
+    {
+      "type": "true-false",
+      "concept": "hit ratio",
+      "question": "A hit ratio of 95% means that the cache holds 95% of the data.",
+      "answer": false,
+      "explanation": "The hit ratio counts requests, not data.",
+      "evidence": "The share of requests answered by the cache is the *hit ratio*.",
+      "look_up": "Section 'Hits, misses and the hit ratio'"
+    },
+    {
+      "type": "true-false",
+      "concept": "filling the cache",
+      "question": "With cache-aside, data goes into the cache only after someone asks for it.",
+      "answer": true,
+      "explanation": "On a miss, the application reads the database and then writes the answer into the cache.",
+      "evidence": "it only stores data that someone actually asked for",
+      "look_up": "Section 'Patterns for filling the cache'"
+    },
+    {
+      "type": "multiple-choice",
+      "concept": "filling the cache",
+      "question": "A news site saves each article many times a day, and most articles are never read. What does write-through cost here?",
+      "answer": "Slower writes, and data that nobody reads",
+      "wrong": [
+        "Old data for readers after each save",
+        "A database read before every write"
+      ],
+      "explanation": "Every save also writes to the cache, even for articles that nobody opens.",
+      "evidence": "Reads are always fresh, but writes become slower, and you may fill the cache with data that is never read.",
+      "look_up": "Section 'Patterns for filling the cache'",
+      "new_situation": true
+    },
+    {
+      "type": "true-false",
+      "concept": "stale data",
+      "question": "With invalidation, no part of the code can forget to delete the cached copy.",
+      "answer": false,
+      "explanation": "Every place that changes the data must delete the copy, and one of them can forget.",
+      "evidence": "every place that writes the data has to remember to do it",
+      "look_up": "Section 'Keeping data fresh: expiry and invalidation'"
+    },
+    {
+      "type": "multiple-choice",
+      "concept": "stale data",
+      "question": "A library caches whether a book is free, and keeps each answer for one day. What can go wrong?",
+      "answer": "A lent book still shows as free",
+      "wrong": [
+        "The answer is deleted each time that someone reads it",
+        "The database can no longer change the status of a book"
+      ],
+      "explanation": "A time-to-live only removes the old answer after the fixed time has passed.",
+      "evidence": "The first is a *time-to-live* (TTL): each entry is thrown away automatically after a fixed time",
+      "look_up": "Section 'Keeping data fresh: expiry and invalidation'",
+      "new_situation": true
+    },
+    {
+      "type": "true-false",
+      "concept": "eviction",
+      "question": "The eviction policy decides how long the database keeps a row.",
+      "answer": false,
+      "explanation": "It decides what the cache removes when the cache has no space left.",
+      "evidence": "The rule that decides what to remove is the *eviction policy*.",
+      "look_up": "Section 'When the cache is full: eviction'"
+    },
+    {
+      "type": "multiple-choice",
+      "concept": "eviction",
+      "question": "A full cache uses LRU. A was last used a minute ago, B an hour ago, and C ten seconds ago. A new entry arrives. Which one goes?",
+      "answer": "B",
+      "wrong": [
+        "A",
+        "C"
+      ],
+      "explanation": "LRU removes the entry that nobody has used for the longest time, and that is B.",
+      "evidence": "throws away the entry that has gone unused for the longest time",
+      "look_up": "Section 'When the cache is full: eviction'",
+      "new_situation": true
+    },
+    {
+      "type": "true-false",
+      "concept": "stampede",
+      "question": "Giving each time-to-live a little random variation helps to stop a cache stampede.",
+      "answer": true,
+      "explanation": "The entries then expire at different moments, so their misses do not arrive together.",
+      "evidence": "Adding a little random variation to each TTL also helps, so that entries do not all expire at the same moment.",
+      "look_up": "Section 'The thundering herd'"
+    },
+    {
+      "type": "multiple-choice",
+      "concept": "stampede",
+      "question": "A very popular entry expires, and thousands of requests miss at once. What fixes this?",
+      "answer": "One request rebuilds it while others wait",
+      "wrong": [
+        "Every request reads the database at the same time",
+        "The entry is removed from the cache much earlier"
+      ],
+      "explanation": "Then the database answers one request and not thousands.",
+      "evidence": "The fix is to make sure only one request rebuilds the missing entry while the others wait",
+      "look_up": "Section 'The thundering herd'"
+    }
+  ]
+}
