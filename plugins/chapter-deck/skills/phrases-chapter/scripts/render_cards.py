@@ -241,7 +241,9 @@ html.js .face{-webkit-backface-visibility:hidden;backface-visibility:hidden;tran
 html.js .face.back{transform:rotateY(180deg)}
 html.js .card.flipped .face.front{transform:rotateY(-180deg)}
 html.js .card.flipped .face.back{transform:none}
-@media (prefers-reduced-motion: reduce){html.js .face{transition:none}}
+/* A click starts its turn a little later, so the second press of a double-click lands on the same side. */
+html.js .card.by-click .face{transition-delay:.2s}
+@media (prefers-reduced-motion: reduce){html.js .face{transition-duration:0s}}
 #nav{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:6px;border-radius:10px;background:var(--nav);z-index:2}
 #nav button{font:inherit;font-size:16px;color:var(--nav-ink);background:none;border:0;border-radius:6px;padding:6px 14px;cursor:pointer}
 #nav button:hover{background:var(--nav-hover)}
@@ -294,10 +296,21 @@ html:not(.js) #nav{display:none}
     count.textContent=(i+1)+' / '+cards.length;
     if(location.hash!=='#'+(i+1))history.replaceState(null,'','#'+(i+1));
   }
-  function turn(){var c=cards[i];setSide(c,!c.classList.contains('flipped'));}
+  function turn(){var c=cards[i];c.classList.remove('by-click');setSide(c,!c.classList.contains('flipped'));}
   cards.forEach(function(c){
     setSide(c,false);
-    c.addEventListener('click',function(){setSide(c,!c.classList.contains('flipped'));});
+    c.addEventListener('click',function(){
+      var s=getSelection();
+      if(String(s).trim()&&s.containsNode(c,true)){
+        // The reader is selecting words, not asking to turn. Show the side that holds them,
+        // because the first click of a double-click has already turned the card.
+        if(c.querySelector('.back').contains(s.anchorNode))setSide(c,true);
+        else if(c.querySelector('.front').contains(s.anchorNode))setSide(c,false);
+        return;
+      }
+      c.classList.add('by-click');
+      setSide(c,!c.classList.contains('flipped'));
+    });
   });
   document.addEventListener('keydown',function(e){
     if(e.altKey||e.ctrlKey||e.metaKey)return;
