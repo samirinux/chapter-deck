@@ -1,0 +1,138 @@
+{
+  "book": {
+    "title": "Deciding Under Doubt",
+    "author": "A chapter written for these tests",
+    "chapter_number": "2",
+    "chapter_title": "Start From the Base Rate"
+  },
+  "big_idea": "To judge a plan, first find how often similar plans succeed, then move away from that number only as far as strong evidence allows.",
+  "concepts": [
+    {
+      "title": "The story is louder than the number",
+      "summary": "People trust a good story more than the number that shows how often similar plans succeed.",
+      "points": [
+        "Mara has excellent food, a busy street and ten years of experience, but she has not checked how many new restaurants survive.",
+        "The base rate is the share of similar cases that end in a certain way, for example 40 of 100 restaurants still open after 3 years.",
+        "A story has faces and details; a number has none. So people forget the number.",
+        "Ignoring the base rate because of a good story is a known mistake."
+      ],
+      "example": "If 40 of 100 new restaurants are still open after three years, the base rate of survival is 40%.",
+      "jargon": [
+        {
+          "term": "base rate",
+          "definition": "How often something happens in a group of similar cases, for example the share of new restaurants that survive 3 years."
+        },
+        {
+          "term": "base rate neglect",
+          "definition": "The mistake of ignoring the base rate because a detailed story about one case feels more real."
+        }
+      ]
+    },
+    {
+      "title": "Outside first, inside second",
+      "summary": "Start from what usually happened to similar cases, then consider the details of your own case.",
+      "points": [
+        "The inside view uses the details of this case: the menu, the street, the owner.",
+        "The outside view uses the group the case belongs to and asks what usually happened to the others.",
+        "Both views are useful, but the order matters: begin with the outside view.",
+        "If you begin with the details, your first guess will be far from the base rate, and people rarely move far enough from a first guess."
+      ],
+      "jargon": [
+        {
+          "term": "inside view",
+          "definition": "Judging a case by its own details."
+        },
+        {
+          "term": "outside view",
+          "definition": "Judging a case by what usually happened to similar cases."
+        }
+      ]
+    },
+    {
+      "title": "Choosing the group",
+      "summary": "The outside view needs a group of similar cases, and choosing it takes judgment.",
+      "points": [
+        "\"All businesses\" is too wide, because a restaurant is not a bank.",
+        "\"Italian restaurants on this street opened by people called Mara\" is too narrow, because there is nothing to count.",
+        "A good group is similar enough to be relevant and large enough to give a stable number.",
+        "Do not pick the group that gives the answer you want. If two reasonable groups give very different numbers, show both.",
+        "The gap between two numbers shows how unsure you should be."
+      ],
+      "jargon": [
+        {
+          "term": "reference class",
+          "definition": "A set of comparable past cases, similar to the case being judged in all relevant respects, from which an outcome frequency can be estimated."
+        }
+      ]
+    },
+    {
+      "title": "How far to move",
+      "summary": "New evidence should change your estimate only as much as the evidence is strong.",
+      "points": [
+        "Ask: how much more often would I see this evidence if the plan will succeed than if it will fail?",
+        "Nearly every owner believes the food is excellent, so Mara's confidence tells us almost nothing.",
+        "A signed contract for 200 lunches a week is strong evidence, because few failing restaurants have one.",
+        "Evidence that you would see in both cases should not change your estimate at all."
+      ],
+      "example": "A signed contract for two hundred lunches a week is different, because few failing restaurants have one."
+    }
+  ],
+  "connections": {
+    "title": "How the ideas connect",
+    "points": [
+      "The base rate is the number the outside view gives you.",
+      "The reference class decides which base rate you use.",
+      "Evidence then moves you away from that number, but only as far as it is strong."
+    ]
+  },
+  "takeaways": [
+    "Find the group, find its number, and start there.",
+    "Begin with the outside view, then adjust for what is different in your case.",
+    "Move away from the base rate only for evidence that separates success from failure."
+  ],
+  "appendix": [
+    {
+      "expression": "look at",
+      "type": "phrasal verb",
+      "meaning": "To think about something in a certain way.",
+      "in_chapter": "There are two ways to look at a decision.",
+      "example": "Let us look at the plan again tomorrow."
+    },
+    {
+      "expression": "start from",
+      "type": "phrasal verb",
+      "meaning": "To use something as the first point of your thinking.",
+      "in_chapter": "The outside view starts from the group the case belongs to",
+      "example": "We start from the numbers, not from opinions."
+    },
+    {
+      "expression": "adjust for",
+      "type": "phrasal verb",
+      "meaning": "To change something a little because of a new fact.",
+      "in_chapter": "then adjust for what is truly different about your case",
+      "example": "Adjust the price for the cost of delivery."
+    },
+    {
+      "expression": "move away from",
+      "type": "phrasal verb",
+      "meaning": "To change your opinion or position so that it is further from a starting point.",
+      "in_chapter": "New evidence should move you away from the base rate",
+      "example": "After the test, we moved away from our first idea."
+    },
+    {
+      "expression": "write down",
+      "type": "phrasal verb",
+      "meaning": "To record something on paper or on a screen so you can check it later.",
+      "in_chapter": "Write down the probability you gave",
+      "example": "Please write down the date of the meeting.",
+      "note": "Separable: write it down."
+    },
+    {
+      "expression": "keep score",
+      "type": "idiom",
+      "meaning": "To record your results over time so you can see how well you are doing.",
+      "in_chapter": "Keep score",
+      "example": "We keep score of every delivery that arrives late."
+    }
+  ]
+}

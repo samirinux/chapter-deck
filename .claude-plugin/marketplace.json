@@ -8,7 +8,7 @@
     {
       "name": "chapter-deck",
       "source": "./plugins/chapter-deck",
-      "description": "Summarise a book chapter's main concepts as a slide deck with Jargon buster boxes and a phrasal-verb/idiom appendix for non-native English readers, practise the chapter with graded problems and spaced review, and make hands-on labs for technical chapters."
+      "description": "Summarise a book chapter's main concepts as a slide deck with Jargon buster boxes for non-native English readers, make flip cards of its phrasal verbs and idioms, practise the chapter with graded problems and spaced review, and make hands-on labs for technical chapters."
     }
   ]
 }

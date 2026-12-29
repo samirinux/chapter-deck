@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: phrases-cards-from-chapter
+expected_outcome: |
+  Claude makes flip cards of the chapter's phrasal verbs and idioms, checks the quotes, renders the page with the script and says how to use it.
+context:
+  scaffold_script: place-files.sh

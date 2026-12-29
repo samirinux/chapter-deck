@@ -9,8 +9,6 @@ hands-on labs for technical chapters.
 - **Jargon buster**: a side box on each concept slide that explains that slide's technical terms in
   plain English, sometimes with an everyday comparison. The first use of each term on the slide is
   underlined.
-- **Appendix**: every phrasal verb and idiom from the chapter. Each card gives the meaning in
-  simple English, the exact sentence from the chapter, a new example sentence, and grammar notes.
 - **Review**: when the deck is ready, Claude asks you to look through it. You say it is good, or write
   what to change (a simpler Jargon buster, a missing concept, a slide to remove). Claude edits the deck,
   shows it again, and asks again until you approve. Changes edit the same spec and re-render to the same
@@ -42,6 +40,16 @@ not the same as writing it, so it makes **hands-on labs**:
   and a solution in a separate file. Every lab quotes the chapter and says where to read again.
 - **Tested before you get them.** Claude runs each check with the solution (it must pass) and with the
   starter (it must fail), so a lab can't be broken or already solved.
+
+The plugin also has a fourth skill, **phrases-chapter**, for the English of a chapter rather than its ideas. It turns
+the chapter's phrasal verbs and idioms into flip cards, one page per chapter:
+
+- **The front** has the expression. **The back** has its meaning in simple English, the sentence where the chapter
+  uses it, a new example, and a grammar note when there is one.
+- **One card at a time.** Turn a card with Space or a click. ← → move between cards, Home and End go to the first and
+  last card, **T** switches the theme, and **P** prints every card with both sides.
+- **Checked against the chapter.** Each quote is checked against the chapter text. Technical terms never become cards:
+  the Jargon buster of a deck explains those.
 
 ## Install
 
@@ -97,6 +105,18 @@ Claude saves the problems and your results in `chapter-practice/` in the current
 sessions from the same place. The `.bank.json` file holds the answers: don't open it before you
 practise.
 
+To make flip cards of a chapter's phrasal verbs and idioms:
+
+```
+/chapter-deck:phrases-chapter path/to/book.pdf 4
+```
+
+Claude saves the cards in `chapter-cards/` in the current directory: `<book>-ch04.cards.json` is the spec, and
+`<book>-ch04.html` is the page. Open the page in a browser.
+
+A deck made before version 0.7.0 still has its appendix in the spec, but it no longer shows it. Ask Claude for flash
+cards of it, and Claude makes them from the same entries.
+
 To make hands-on labs for a chapter of a technical book:
 
 ```
@@ -150,6 +170,17 @@ python3 skills/summarize-chapter/scripts/render_deck.py my-chapter.deck.json --t
 ```
 
 `skills/summarize-chapter/examples/` holds a sample chapter and the deck spec made from it.
+
+The cards work the same way. Claude writes a JSON spec, and the bundled `scripts/render_cards.py` (Python 3.11+,
+standard library only) checks it and renders the page. With `--source`, it also checks that every quote is in the
+chapter text.
+
+```bash
+python3 skills/phrases-chapter/scripts/render_cards.py my-chapter.cards.json --check --source my-chapter.md
+python3 skills/phrases-chapter/scripts/render_cards.py my-chapter.cards.json -o my-chapter.html
+```
+
+`skills/phrases-chapter/examples/` holds a sample card spec, made from the sample chapter.
 
 The labs work the same way. Claude writes a JSON spec, and the bundled `scripts/labs.py` (Python 3.11+,
 standard library only) checks it, shows the plan, writes the lab sheet and the solutions file, and verifies

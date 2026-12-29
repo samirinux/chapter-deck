@@ -101,50 +101,5 @@
     "Begin with the outside view, then adjust for what is different in your case.",
     "Move away from the base rate only for evidence that separates success from failure.",
     "Write down your estimate and check it later."
-  ],
-  "appendix": [
-    {
-      "expression": "look at",
-      "type": "phrasal verb",
-      "meaning": "To think about something in a certain way.",
-      "in_chapter": "There are two ways to look at a decision.",
-      "example": "Let us look at the plan again tomorrow."
-    },
-    {
-      "expression": "start from",
-      "type": "phrasal verb",
-      "meaning": "To use something as the first point of your thinking.",
-      "in_chapter": "The outside view starts from the group the case belongs to",
-      "example": "We start from the numbers, not from opinions."
-    },
-    {
-      "expression": "adjust for",
-      "type": "phrasal verb",
-      "meaning": "To change something a little because of a new fact.",
-      "in_chapter": "then adjust for what is truly different about your case",
-      "example": "Adjust the price for the cost of delivery."
-    },
-    {
-      "expression": "move away from",
-      "type": "phrasal verb",
-      "meaning": "To change your opinion or position so that it is further from a starting point.",
-      "in_chapter": "New evidence should move you away from the base rate",
-      "example": "After the test, we moved away from our first idea."
-    },
-    {
-      "expression": "write down",
-      "type": "phrasal verb",
-      "meaning": "To record something on paper or on a screen so you can check it later.",
-      "in_chapter": "Write down the probability you gave",
-      "example": "Please write down the date of the meeting.",
-      "note": "Separable: write it down."
-    },
-    {
-      "expression": "keep score",
-      "type": "idiom",
-      "meaning": "To record your results over time so you can see how well you are doing.",
-      "in_chapter": "Keep score",
-      "example": "We keep score of every delivery that arrives late."
-    }
   ]
 }

@@ -212,6 +212,12 @@ class SnippetTextTests(unittest.TestCase):
         # A reader app shows its table of contents beside a large frame.
         self.assertRegex(step, r"even if the text looks like a\s+table\s+of\s+contents")
 
+    def test_the_quote_check_is_for_every_skill_that_quotes(self):
+        self.assertNotIn("appendix", DOC)
+        step = DOC.split(QUOTE_STEP, 1)[1]
+        for field in ("`in_chapter`", "`evidence`"):
+            self.assertIn(field, step)
+
     def test_step_3_allows_for_headings_that_step_2_cannot_show(self):
         step = DOC.split("\n## 3. ", 1)[1].split("\n## ", 1)[0]
         self.assertIn("first 25", step)
@@ -363,6 +369,11 @@ class QuoteCheckTests(unittest.TestCase):
 
     def test_ignores_case_spacing_and_curly_quote_marks(self):
         result = self.check(["it's \"stale\" data"], "It’s  “stale”\ndata.")
+        self.assertEqual(json.loads(result), [])
+
+    def test_ignores_the_bold_marks_of_a_card_quote(self):
+        # A card marks its expression in bold. The page has no such marks.
+        result = self.check(["keeps a **copy**", "**keeps** it **up**"], "A cache keeps a copy. It keeps it up.")
         self.assertEqual(json.loads(result), [])
 
     def test_30_long_quotes_fit_in_one_result(self):

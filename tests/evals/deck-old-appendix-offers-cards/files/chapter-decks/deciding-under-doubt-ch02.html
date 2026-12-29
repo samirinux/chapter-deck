@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deciding Under Doubt — Chapter 2: Start From the Base Rate</title>
+<style>
+:root{
+  --stage:#2b303b; --paper:#fbf8f2; --ink:#1d2433; --muted:#5b6475; --line:#e4ddd0;
+  --summary:#2d3a52; --example:#f1ece2; --kbd:#ffffff; --shadow:rgba(0,0,0,.35);
+  --accent:#1f6f78; --accent-soft:#e3f0f0; --on-accent:#ffffff;
+  --jb:#fff4d6; --jb-line:#e8c56a; --jb-ink:#5a4310; --jb-term:#3b2c08; --jb-icon-ink:#ffffff;
+  --card:#ffffff; --nav:rgba(29,36,51,.75); --nav-hover:rgba(29,36,51,.95);
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --stage:#07090d; --paper:#121722; --ink:#e7ebf2; --muted:#98a2b3; --line:#283041;
+  --summary:#c5d0e3; --example:#1b2130; --kbd:#1b2130; --shadow:rgba(0,0,0,.6);
+  --accent:#5cc2cc; --accent-soft:#14333a; --on-accent:#08191c;
+  --jb:#2a2312; --jb-line:#c9a23c; --jb-ink:#eadbb4; --jb-term:#ffd66b; --jb-icon-ink:#2a2312;
+  --card:#1a2030; --nav:rgba(231,235,242,.16); --nav-hover:rgba(231,235,242,.3);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--stage);font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;color:var(--ink)}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#deck{width:1280px;height:720px;position:relative;transform-origin:center center}
+.slide{position:absolute;inset:0;background:var(--paper);display:none;flex-direction:column;padding:56px 72px 0;border-radius:6px;box-shadow:0 10px 40px var(--shadow)}
+.slide.active{display:flex}
+.inner{flex:1;min-height:0;display:flex;flex-direction:column}
+.foot{height:48px;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+.kicker{margin:0 0 10px;text-transform:uppercase;letter-spacing:.12em;font-size:14px;font-weight:700;color:var(--accent);display:flex;gap:16px;align-items:baseline}
+.kicker .src{color:var(--muted);letter-spacing:.04em;font-weight:600;text-transform:none}
+h1{font-family:Georgia,"Times New Roman",serif;font-size:60px;line-height:1.1;margin:0 0 24px}
+h1 .ct{color:var(--accent)}
+h2{font-family:Georgia,"Times New Roman",serif;font-size:38px;line-height:1.15;margin:0 0 14px}
+h2.sub{font-size:24px;margin:28px 0 12px;color:var(--muted)}
+.title .inner{justify-content:center}
+.title .kicker{font-size:18px}
+.meta{font-size:22px;color:var(--muted);margin:0}
+.hint{margin-top:auto;margin-bottom:24px;color:var(--muted);font-size:14px}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 6px;background:var(--kbd);font-size:13px}
+.bigidea{font-family:Georgia,serif;font-size:30px;line-height:1.35;margin:0;padding:18px 24px;background:var(--accent-soft);border-left:6px solid var(--accent);border-radius:4px}
+.roadmap{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:16px 32px;font-size:24px}
+.roadmap li{display:flex;gap:12px;align-items:center}
+.roadmap .n{flex:none;width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px}
+.cols{display:flex;gap:36px;flex:1;min-height:0}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.summary{font-size:22px;line-height:1.4;margin:0 0 14px;color:var(--summary);font-weight:600}
+.points{margin:0;padding-left:24px;font-size:20px;line-height:1.45}
+.points li{margin-bottom:8px}
+.points li::marker{color:var(--accent)}
+.points.big{font-size:24px;line-height:1.5}
+.points.big li{margin-bottom:14px}
+.example,.why{margin-top:12px;font-size:17px;line-height:1.45;padding:10px 14px;border-radius:4px}
+.example{background:var(--example);font-style:italic}
+.why{background:var(--accent-soft)}
+.example b,.why b{display:block;font-style:normal;font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:2px}
+.term{text-decoration:underline dotted var(--jb-line) 3px;text-underline-offset:4px}
+.jargon{flex:0 0 340px;align-self:flex-start;max-height:100%;overflow:hidden;background:var(--jb);border:2px solid var(--jb-line);border-radius:10px;padding:16px 20px;color:var(--jb-ink)}
+.jargon h3{margin:0 0 10px;font-size:18px;text-transform:uppercase;letter-spacing:.08em;display:flex;align-items:center;gap:10px}
+.jb-icon{width:26px;height:26px;border-radius:50%;background:var(--jb-line);color:var(--jb-icon-ink);display:inline-flex;align-items:center;justify-content:center;font-family:Georgia,serif;font-size:18px}
+.jargon dl{margin:0}
+.jb-entry{padding:8px 0;border-top:1px dashed var(--jb-line)}
+.jb-entry:first-child{border-top:0;padding-top:0}
+.jargon dt{font-weight:700;font-size:17px;color:var(--jb-term)}
+.jargon dd{margin:2px 0 0;font-size:15px;line-height:1.4}
+.analogy{display:block;margin-top:4px;font-style:italic}
+.howto{font-size:19px;line-height:1.45;max-width:1040px;margin-bottom:8px}
+.howto p{margin:0 0 14px}
+.index{display:flex;gap:16px;align-items:baseline;margin-top:10px;font-size:16px}
+.index b{flex:0 0 160px;color:var(--muted)}
+.index span{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-style:normal;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:3px 12px;font-weight:600}
+.cards{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:16px;flex:1;min-height:0;padding-bottom:18px}
+.card{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:6px;padding:12px 16px;overflow:hidden;font-size:15px;line-height:1.4}
+.card h4{margin:0 0 4px;font-size:21px;font-family:Georgia,serif;color:var(--accent)}
+.card p{margin:4px 0}
+.card .meaning{font-size:17px;font-weight:600}
+.card .quote{color:var(--muted);font-style:italic}
+.card .quote b,.card .ex b{font-style:normal;color:var(--ink)}
+.card .note{font-size:13px;color:var(--muted)}
+#nav{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:2}
+#nav button{background:var(--nav);color:#fff;border:0;border-radius:4px;padding:6px 12px;font-size:16px;cursor:pointer}
+#nav button:hover{background:var(--nav-hover)}
+@media print{
+  @page{size:1280px 720px;margin:0}
+  html,body{background:none;height:auto}
+  #stage{position:static;display:block}
+  #deck{transform:none!important;width:auto;height:auto}
+  #nav{display:none}
+  .slide{display:flex!important;position:relative;width:1280px;height:720px;box-shadow:none;border-radius:0;break-after:page;page-break-after:always}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div id="stage"><main id="deck">
+<section class="slide title" aria-label="Title"><div class="inner"><p class="kicker">Deciding Under Doubt</p><h1>Chapter 2<br><span class="ct">Start From the Base Rate</span></h1><p class="meta">A chapter written for these tests</p><p class="hint">Use ← → to move · <kbd>T</kbd> light / dark · <kbd>P</kbd> print / save as PDF</p></div><footer class="foot"><span>Deciding Under Doubt · Chapter 2</span><span class="num"></span></footer></section>
+<section class="slide overview" aria-label="Big idea and roadmap"><div class="inner"><p class="kicker">The big idea</p><p class="bigidea">To judge a plan, first find how often similar plans succeed, then move away from that number only as far as strong evidence allows.</p><h2 class="sub">Main concepts in this chapter</h2><ol class="roadmap"><li><span class="n">1</span><span>The story is louder than the number</span></li><li><span class="n">2</span><span>Outside first, inside second</span></li><li><span class="n">3</span><span>Choosing the group</span></li><li><span class="n">4</span><span>How far to move</span></li></ol></div><footer class="foot"><span>Deciding Under Doubt · Chapter 2</span><span class="num"></span></footer></section>
+<section class="slide concept" aria-label="Concept 1: The story is louder than the number"><div class="inner"><div class="cols"><div class="main"><p class="kicker">Concept 1 of 4</p><h2>The story is louder than the number</h2><p class="summary">People trust a good story more than the number that shows how often similar plans succeed.</p><ul class="points"><li>Mara has excellent food, a busy street and ten years of experience, but she has not checked how many new restaurants survive.</li><li>The <span class="term">base rate</span> is the share of similar cases that end in a certain way, for example 40 of 100 restaurants still open after 3 years.</li><li>A story has faces and details; a number has none. So people forget the number.</li><li>Ignoring the base rate because of a good story is a known mistake.</li></ul><div class="example"><b>From the chapter</b>If 40 of 100 new restaurants are still open after three years, the base rate of survival is 40%.</div></div><aside class="jargon" aria-label="Jargon buster"><h3><span class="jb-icon" aria-hidden="true">?</span>Jargon buster</h3><dl><div class="jb-entry"><dt>base rate</dt><dd>How often something happens in a group of similar cases, for example the share of new restaurants that survive 3 years.</dd></div><div class="jb-entry"><dt>base rate neglect</dt><dd>The mistake of ignoring the base rate because a detailed story about one case feels more real.</dd></div></dl></aside></div></div><footer class="foot"><span>Deciding Under Doubt · Chapter 2</span><span class="num"></span></footer></section>
+<section class="slide concept" aria-label="Concept 2: Outside first, inside second"><div class="inner"><div class="cols"><div class="main"><p class="kicker">Concept 2 of 4</p><h2>Outside first, inside second</h2><p class="summary">Start from what usually happened to similar cases, then consider the details of your own case.</p><ul class="points"><li>The <span class="term">inside view</span> uses the details of this case: the menu, the street, the owner.</li><li>The <span class="term">outside view</span> uses the group the case belongs to and asks what usually happened to the others.</li><li>Both views are useful, but the order matters: begin with the outside view.</li><li>If you begin with the details, your first guess will be far from the base rate, and people rarely move far enough from a first guess.</li></ul></div><aside class="jargon" aria-label="Jargon buster"><h3><span class="jb-icon" aria-hidden="true">?</span>Jargon buster</h3><dl><div class="jb-entry"><dt>inside view</dt><dd>Judging a case by its own details.</dd></div><div class="jb-entry"><dt>outside view</dt><dd>Judging a case by what usually happened to similar cases.</dd></div></dl></aside></div></div><footer class="foot"><span>Deciding Under Doubt · Chapter 2</span><span class="num"></span></footer></section>
+<section class="slide concept" aria-label="Concept 3: Choosing the group"><div class="inner"><div class="cols"><div class="main"><p class="kicker">Concept 3 of 4</p><h2>Choosing the group</h2><p class="summary">The outside view needs a group of similar cases, and choosing it takes judgment.</p><ul class="points"><li>&quot;All businesses&quot; is too wide, because a restaurant is not a bank.</li><li>&quot;Italian restaurants on this street opened by people called Mara&quot; is too narrow, because there is nothing to count.</li><li>A good group is similar enough to be relevant and large enough to give a stable number.</li><li>Do not pick the group that gives the answer you want. If two reasonable groups give very different numbers, show both.</li><li>The gap between two numbers shows how unsure you should be.</li></ul></div><aside class="jargon" aria-label="Jargon buster"><h3><span class="jb-icon" aria-hidden="true">?</span>Jargon buster</h3><dl><div class="jb-entry"><dt>reference class</dt><dd>A set of comparable past cases, similar to the case being judged in all relevant respects, from which an outcome frequency can be estimated.</dd></div></dl></aside></div></div><footer class="foot"><span>Deciding Under Doubt · Chapter 2</span><span class="num"></span></footer></section>
+<section class="slide concept" aria-label="Concept 4: How far to move"><div class="inner"><div class="main wide"><p class="kicker">Concept 4 of 4</p><h2>How far to move</h2><p class="summary">New evidence should change your estimate only as much as the evidence is strong.</p><ul class="points"><li>Ask: how much more often would I see this evidence if the plan will succeed than if it will fail?</li><li>Nearly every owner believes the food is excellent, so Mara&#x27;s confidence tells us almost nothing.</li><li>A signed contract for 200 lunches a week is strong evidence, because few failing restaurants have one.</li><li>Evidence that you would see in both cases should not change your estimate at all.</li></ul><div class="example"><b>From the chapter</b>A signed contract for two hundred lunches a week is different, because few failing restaurants have one.</div></div></div><footer class="foot"><span>Deciding Under Doubt · Chapter 2</span><span class="num"></span></footer></section>
+<section class="slide connections" aria-label="How the ideas connect"><div class="inner"><p class="kicker">Putting it together</p><h2>How the ideas connect</h2><ul class="points big"><li>The base rate is the number the outside view gives you.</li><li>The reference class decides which base rate you use.</li><li>Evidence then moves you away from that number, but only as far as it is strong.</li></ul></div><footer class="foot"><span>Deciding Under Doubt · Chapter 2</span><span class="num"></span></footer></section>
+<section class="slide takeaways" aria-label="Key takeaways"><div class="inner"><p class="kicker">Summary</p><h2>Key takeaways</h2><ul class="points big"><li>Find the group, find its number, and start there.</li><li>Begin with the outside view, then adjust for what is different in your case.</li><li>Move away from the base rate only for evidence that separates success from failure.</li></ul></div><footer class="foot"><span>Deciding Under Doubt · Chapter 2</span><span class="num"></span></footer></section>
+<section class="slide appendix intro" aria-label="Appendix introduction"><div class="inner"><p class="kicker">Appendix</p><h2>Phrasal verbs &amp; idioms</h2><div class="howto"><p><b>Phrasal verb</b> = a verb + a small word (like <i>up</i>, <i>out</i>, <i>off</i>). Together they often mean something different from the verb alone. Example: <i>give up</i> means “stop trying”, not “give”.</p><p><b>Idiom</b> = a group of words whose meaning you cannot guess from the single words. Example: <i>a piece of cake</i> means “very easy”, not food.</p><p>Each card shows the expression, its plain-English meaning, the sentence where it appears in the chapter, and a simple new example.</p></div><div class="index"><b>Phrasal verbs (5)</b><span><i class="chip">look at</i><i class="chip">start from</i><i class="chip">adjust for</i><i class="chip">move away from</i><i class="chip">write down</i></span></div><div class="index"><b>Idioms (1)</b><span><i class="chip">keep score</i></span></div></div><footer class="foot"><span>Deciding Under Doubt · Chapter 2</span><span class="num"></span></footer></section>
+<section class="slide appendix" aria-label="Appendix: Phrasal verbs (1/2)"><div class="inner"><p class="kicker">Appendix</p><h2>Phrasal verbs (1/2)</h2><div class="cards"><article class="card"><h4>look at</h4><p class="meaning">To think about something in a certain way.</p><p class="quote"><b>In the chapter:</b> “There are two ways to look at a decision.”</p><p class="ex"><b>Example:</b> Let us look at the plan again tomorrow.</p></article><article class="card"><h4>start from</h4><p class="meaning">To use something as the first point of your thinking.</p><p class="quote"><b>In the chapter:</b> “The outside view starts from the group the case belongs to”</p><p class="ex"><b>Example:</b> We start from the numbers, not from opinions.</p></article><article class="card"><h4>adjust for</h4><p class="meaning">To change something a little because of a new fact.</p><p class="quote"><b>In the chapter:</b> “then adjust for what is truly different about your case”</p><p class="ex"><b>Example:</b> Adjust the price for the cost of delivery.</p></article><article class="card"><h4>move away from</h4><p class="meaning">To change your opinion or position so that it is further from a starting point.</p><p class="quote"><b>In the chapter:</b> “New evidence should move you away from the base rate”</p><p class="ex"><b>Example:</b> After the test, we moved away from our first idea.</p></article></div></div><footer class="foot"><span>Deciding Under Doubt · Chapter 2</span><span class="num"></span></footer></section>
+<section class="slide appendix" aria-label="Appendix: Phrasal verbs (2/2)"><div class="inner"><p class="kicker">Appendix</p><h2>Phrasal verbs (2/2)</h2><div class="cards"><article class="card"><h4>write down</h4><p class="meaning">To record something on paper or on a screen so you can check it later.</p><p class="quote"><b>In the chapter:</b> “Write down the probability you gave”</p><p class="ex"><b>Example:</b> Please write down the date of the meeting.</p><p class="note">Separable: write it down.</p></article></div></div><footer class="foot"><span>Deciding Under Doubt · Chapter 2</span><span class="num"></span></footer></section>
+<section class="slide appendix" aria-label="Appendix: Idioms"><div class="inner"><p class="kicker">Appendix</p><h2>Idioms</h2><div class="cards"><article class="card"><h4>keep score</h4><p class="meaning">To record your results over time so you can see how well you are doing.</p><p class="quote"><b>In the chapter:</b> “Keep score”</p><p class="ex"><b>Example:</b> We keep score of every delivery that arrives late.</p></article></div></div><footer class="foot"><span>Deciding Under Doubt · Chapter 2</span><span class="num"></span></footer></section>
+</main></div>
+<div id="nav"><button id="prev" aria-label="Previous slide">‹</button><button id="next" aria-label="Next slide">›</button></div>
+<script>
+(function(){
+  var slides=[].slice.call(document.querySelectorAll('.slide'));
+  var deck=document.getElementById('deck');
+  var i=0;
+  slides.forEach(function(s,n){s.querySelector('.num').textContent=(n+1)+' / '+slides.length;});
+  function fit(){var k=Math.min(window.innerWidth/1300,window.innerHeight/740);deck.style.transform='scale('+k+')';}
+  function show(n){i=Math.max(0,Math.min(slides.length-1,n));slides.forEach(function(s,m){s.classList.toggle('active',m===i);});
+    if(location.hash!=='#'+(i+1))history.replaceState(null,'','#'+(i+1));}
+  document.addEventListener('keydown',function(e){
+    if(['ArrowRight','PageDown',' ','Enter'].indexOf(e.key)>=0){e.preventDefault();show(i+1);}
+    else if(['ArrowLeft','PageUp','Backspace'].indexOf(e.key)>=0){e.preventDefault();show(i-1);}
+    else if(e.key==='Home'){show(0);}else if(e.key==='End'){show(slides.length-1);}
+    else if(e.key==='p'||e.key==='P'){window.print();}
+    else if(e.key==='t'||e.key==='T'){var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';}
+  });
+  document.getElementById('prev').onclick=function(){show(i-1);};
+  document.getElementById('next').onclick=function(){show(i+1);};
+  window.addEventListener('resize',fit);
+  fit();show((parseInt(location.hash.slice(1),10)||1)-1);
+})();
+</script>
+</body>
+</html>
