@@ -12,8 +12,11 @@ import json
 import os
 import re
 import sys
+import zipfile
 from datetime import date, timedelta
+from html.parser import HTMLParser
 from pathlib import Path
+from xml.etree import ElementTree
 
 KINDS = ("recall", "explain", "apply")
 FREE = "free recall"
@@ -41,6 +44,63 @@ def is_date(value) -> bool:
     except (TypeError, ValueError):
         return False
     return True
+
+
+# A tag in this set ends a line of text. Any other tag may sit inside a sentence, or even inside a word.
+BLOCK_TAGS = frozenset("address article aside blockquote body br caption dd div dl dt figcaption figure footer "
+                       "h1 h2 h3 h4 h5 h6 header hr li main nav ol p pre section summary table td th title tr ul".split())
+
+
+class PageText(HTMLParser):
+    """The text of an HTML page, with entities decoded and scripts and styles left out."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.hidden = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style"):
+            self.hidden += 1
+        elif tag in BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style"):
+            self.hidden = max(0, self.hidden - 1)
+        elif tag in BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        if not self.hidden:
+            self.parts.append(data)
+
+
+def source_text(path: Path) -> str:
+    """The words of a chapter file: HTML and Word files lose their markup. Raises OSError or ValueError.
+
+    The same in all three checking scripts: a test keeps them equal.
+    """
+    kind = path.suffix.lower()
+    if kind == ".docx":
+        try:
+            with zipfile.ZipFile(path) as archive:
+                root = ElementTree.fromstring(archive.read("word/document.xml"))
+        except (zipfile.BadZipFile, KeyError, ElementTree.ParseError) as e:
+            raise ValueError(f"not a Word document: {e}") from e
+        marks = {"p": "\n", "br": "\n", "cr": "\n", "tab": " ", "noBreakHyphen": "-"}
+        parts = []
+        for element in root.iter():
+            name = element.tag.rsplit("}", 1)[-1]
+            parts.append((element.text or "") if name == "t" else marks.get(name, ""))
+        return "".join(parts)
+    text = path.read_text("utf-8")
+    if kind not in (".html", ".htm", ".xhtml"):
+        return text
+    page = PageText()
+    page.feed(text)
+    page.close()
+    return "".join(page.parts)
 
 
 def flatten(text: str) -> str:
@@ -224,9 +284,9 @@ def cmd_check(args) -> int:
     source = None
     if args.source:
         try:
-            source = args.source.read_text("utf-8")
-        except (OSError, UnicodeDecodeError) as e:
-            raise PracticeError(f"can't read {args.source} as text: {e}") from e
+            source = source_text(args.source)
+        except (OSError, ValueError) as e:
+            raise PracticeError(f"can't read {args.source}: {e}") from e
     bank = read_json(args.bank)
     errors, warnings = check(bank, source)
     for line in errors:
@@ -346,7 +406,7 @@ def main(argv: list[str] | None = None) -> int:
         return c
 
     c = command("check", cmd_check, "check a bank", "bank")
-    c.add_argument("--source", type=Path, help="chapter text, to check that every evidence quote is in it")
+    c.add_argument("--source", type=Path, help="chapter file (Markdown, text, HTML or Word), to check that every evidence quote is in it")
     n = command("next", cmd_next, "list problems to ask, without answers", "path")
     n.add_argument("--limit", type=positive, default=7)
     n.add_argument("--concept", help="only problems of this concept id")
