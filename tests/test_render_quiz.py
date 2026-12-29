@@ -259,9 +259,9 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(before[1:], blocks(rendered(spec))[1:])
 
     def test_each_question_has_its_reason_quote_and_place(self):
-        block = blocks(rendered(quiz([tf(1)])))[0][1]
+        block = blocks(rendered(quiz([tf(1, evidence="QUOTE-1")])))[0][1]
         why = block[block.index('class="why"'):]
-        for needle in ("WHY-1.", "the cache", "LOOKUP-1"):
+        for needle in ("WHY-1.", "QUOTE-1", "LOOKUP-1"):
             self.assertIn(needle, why)
             self.assertNotIn(needle, block[:block.index('class="why"')])
 
