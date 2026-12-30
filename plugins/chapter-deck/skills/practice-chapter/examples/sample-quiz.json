@@ -61,15 +61,18 @@
       "look_up": "Section 'Patterns for filling the cache'"
     },
     {
-      "type": "multiple-choice",
+      "type": "multiple-selection",
       "concept": "filling the cache",
-      "question": "A news site saves each article many times a day, and most articles are never read. What does write-through cost here?",
-      "answer": "Slower writes, and data that nobody reads",
-      "wrong": [
-        "Old data for readers after each save",
-        "A database read before every write"
+      "question": "A news site moves to write-through caching. What can it expect?",
+      "answer": [
+        "Readers do not get an old copy after a save",
+        "Saving an article takes longer than before"
       ],
-      "explanation": "Every save also writes to the cache, even for articles that nobody opens.",
+      "wrong": [
+        "The cache holds only the articles that readers open",
+        "A save reaches the database some minutes later"
+      ],
+      "explanation": "Every save writes to the cache and the database together, so reads are fresh but writes are slower.",
       "evidence": "Reads are always fresh, but writes become slower, and you may fill the cache with data that is never read.",
       "look_up": "Section 'Patterns for filling the cache'",
       "new_situation": true
@@ -84,16 +87,20 @@
       "look_up": "Section 'Keeping data fresh: expiry and invalidation'"
     },
     {
-      "type": "multiple-choice",
+      "type": "multiple-selection",
       "concept": "stale data",
-      "question": "A library caches whether a book is free, and keeps each answer for one day. What can go wrong?",
-      "answer": "A lent book still shows as free",
-      "wrong": [
-        "The answer is deleted each time that someone reads it",
-        "The database can no longer change the status of a book"
+      "question": "A library caches whether a book is free, and keeps each answer for one day. What can happen?",
+      "answer": [
+        "A book that was just lent out still shows as free",
+        "A book that was just returned still shows as lent",
+        "A book that was reported lost still shows as free"
       ],
-      "explanation": "A time-to-live only removes the old answer after the fixed time has passed.",
-      "evidence": "The first is a *time-to-live* (TTL): each entry is thrown away automatically after a fixed time",
+      "wrong": [
+        "The database cannot change a book's status for a day",
+        "The cache changes its answer as soon as a book is lent"
+      ],
+      "explanation": "The cached copy stays for up to a day, whatever changes in the database.",
+      "evidence": "If the price of a product changes in the database but the old price is still in the cache, customers see the wrong number.",
       "look_up": "Section 'Keeping data fresh: expiry and invalidation'",
       "new_situation": true
     },
@@ -130,16 +137,19 @@
       "look_up": "Section 'The thundering herd'"
     },
     {
-      "type": "multiple-choice",
+      "type": "multiple-selection",
       "concept": "stampede",
-      "question": "A very popular entry expires, and thousands of requests miss at once. What fixes this?",
-      "answer": "One request rebuilds it while others wait",
-      "wrong": [
-        "Every request reads the database at the same time",
-        "The entry is removed from the cache much earlier"
+      "question": "A very popular entry expires, and thousands of requests miss at once. Which changes can stop this next time?",
+      "answer": [
+        "Only one request rebuilds it while the others wait",
+        "The entry is refreshed shortly before it expires"
       ],
-      "explanation": "Then the database answers one request and not thousands.",
-      "evidence": "The fix is to make sure only one request rebuilds the missing entry while the others wait",
+      "wrong": [
+        "Every request reads the database at the same moment",
+        "The entry gets a much shorter time-to-live than now"
+      ],
+      "explanation": "Both keep thousands of requests from reaching the database together.",
+      "evidence": "The fix is to make sure only one request rebuilds the missing entry while the others wait, or to refresh popular entries shortly before they expire.",
       "look_up": "Section 'The thundering herd'"
     }
   ]

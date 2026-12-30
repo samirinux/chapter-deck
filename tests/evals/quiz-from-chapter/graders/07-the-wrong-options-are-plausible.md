@@ -6,4 +6,4 @@ focus:
 weight: 1
 ---
 
-The wrong options of the multiple-choice questions are plausible mistakes. None is a joke or obviously false.
+The wrong options of the multiple-choice and multiple-selection questions are plausible mistakes. None is a joke or obviously false.
