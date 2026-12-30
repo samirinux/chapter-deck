@@ -10,6 +10,7 @@ Python 3.11+, standard library only.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -64,6 +65,7 @@ INSTALL = {name: f"python3 -m venv .venv && .venv/bin/python -m pip install {pac
 # the settings of any project that the labs are inside.
 PYTEST_SETTINGS = ("pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "pyproject.toml", "tox.ini", "setup.cfg")
 DOCKER_INSTALL = "https://docs.docker.com/get-started/get-docker/"
+COMPOSE_NEEDED = (2, 30)  # an older Compose can leave settings out of `config --no-interpolate --no-normalize`
 TOOL_TIMEOUT = 120
 DOWNLOAD_TIMEOUT = 900  # seconds to download or build the images of one lab
 CLEANUP_TIMEOUT = 120
@@ -112,6 +114,10 @@ class NotInstalled(Exception):
 
 class NotReady(Exception):
     """The tool of a framework is missing, or it does not work. The text says why, and what to do."""
+
+
+class NotRunning(NotReady):
+    """Docker Compose is here, so it can read the settings of a lab, but Docker isn't running."""
 
 
 class Runner(NamedTuple):
@@ -913,19 +919,26 @@ def tail(output: str, lines: int = 12) -> str:
     return "\n".join("      " + line for line in output.strip().splitlines()[-lines:]) or "      (no output)"
 
 
-def run_copy(lab: dict, base: Path, runner: Runner, solved: bool = False,
-             change: dict | None = None) -> tuple[int | None, str]:
-    """Run a lab in a temporary copy of its starter, with the solution files or one change on top."""
+@contextlib.contextmanager
+def lab_copy(lab: dict, base: Path, framework: str, solved: bool = False, change: dict | None = None):
+    """A temporary copy of a lab's starter, with the solution files or one change on top."""
     with tempfile.TemporaryDirectory(prefix="labs-verify-") as tmp:
-        work = Path(tmp) / lab["id"]
+        work = Path(tmp).resolve() / lab["id"]
         shutil.copytree(base / STARTERS / lab["id"], work)
         for name in lab["solution"]["files"] if solved else []:
             target = work / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(base / "solutions" / lab["id"] / name, target)
-        add_files(work, runner.framework)
+        add_files(work, framework)
         if change:
             make_change(work / change["file"], change)
+        yield work
+
+
+def run_copy(lab: dict, base: Path, runner: Runner, solved: bool = False,
+             change: dict | None = None) -> tuple[int | None, str]:
+    """Run a lab in a temporary copy of its starter, with the solution files or one change on top."""
+    with lab_copy(lab, base, runner.framework, solved, change) as work:
         if runner.framework == "pytest":
             return run_check([*runner.program, "-q"], work, runner.timeout)
         if runner.framework == "jupyter":
@@ -980,6 +993,31 @@ def read_services(work: Path, name: str, project: str, images: frozenset[str]) -
     if problems:
         raise LabError(f"{COMPOSE} is refused, and nothing was started:\n" + "\n".join(f"      {p}" for p in problems))
     return settings["services"]
+
+
+def plan_images(spec: dict) -> frozenset[str]:
+    return frozenset(map(image_name, spec["setup"].get("images") or []))
+
+
+def check_settings(spec: dict, base: Path) -> None:
+    """Read the settings of everything that the reader could run: each starter, solution and change of a Compose lab.
+    Nothing is started. Raises LabError with every refusal."""
+    refused = []
+    for lab in spec["labs"]:
+        if lab["type"] in GUIDED:
+            forms = [("before any change", {}),
+                     *((f"change {n}", {"change": change}) for n, change in enumerate(lab["experiments"], 1))]
+        else:
+            forms = [("with the starter", {}), ("with the solution", {"solved": True})]
+        for label, how in forms:
+            with lab_copy(lab, base, "docker", **how) as work:
+                try:
+                    read_services(work, project_name(base, lab["id"]), f"labs-verify-{secrets.token_hex(6)}",
+                                  plan_images(spec))
+                except LabError as e:
+                    refused.append(f"{lab['id']} ({lab['title']}), {label}: {e}")
+    if refused:
+        raise LabError("\n".join(refused))
 
 
 def run_containers(runner: Runner, work: Path, name: str) -> tuple[int | None, str]:
@@ -1235,8 +1273,13 @@ def find_docker() -> tuple[list[str], str]:
     if not works:
         why = f"Docker has no Compose: {said}" if said else "not installed"
         raise NotReady(f"{why}\n  To install it, see {DOCKER_INSTALL}")
+    version = re.search(r"\bv?(\d+)\.(\d+)\.\d+", said)
+    if not version or (int(version[1]), int(version[2])) < COMPOSE_NEEDED:
+        raise NotReady(f"Docker Compose {'.'.join(map(str, COMPOSE_NEEDED))} or newer is needed, and `docker compose "
+                       f"version` says: {said or 'nothing'}\n  To update it, see {DOCKER_INSTALL}")
     if not try_tool(["docker", "info"], here)[0]:
-        raise NotReady("Docker is installed, but it isn't running\n  Start Docker (Docker Desktop, or its service), and try again")
+        raise NotRunning("Docker is installed, but it isn't running\n  Start Docker (Docker Desktop, or its service), "
+                         "and try again")
     return ["docker", "compose"], f"{said}, running"
 
 
@@ -1322,6 +1365,15 @@ def cmd_render(args) -> int:
     if unknown:
         raise LabError(f"--fresh: no such lab in the spec: {', '.join(sorted(unknown))}")
     base = lab_folder(args.spec)
+    if framework_of(spec) == "docker":  # no check, no command: the sheet gets one only for settings that were read
+        try:
+            find_docker()
+        except NotRunning:
+            pass  # `docker compose config` needs no running Docker
+        except NotReady as e:
+            print(f"not written: the settings of these Docker labs can't be checked here: {e}")
+            return EXIT_SKIPPED
+        check_settings(spec, base)
     sheet, solutions = lab_sheet(spec, base), solutions_sheet(spec, base)
     name = spec_name(args.spec)
     write_atomic(args.spec.with_name(f"{name}.lab.md"), sheet)
@@ -1345,10 +1397,12 @@ def cmd_verify(args) -> int:
         try:
             program, _ = find_tool(framework, args.spec.parent)
         except NotReady as e:
+            if isinstance(e, NotRunning):
+                check_settings(spec, base)  # a refusal must not wait until Docker runs
             print(f"skipped: {', '.join(lab['id'] for lab in spec['labs'])}: {framework} is not ready here: {e}\n"
                   "These labs were not tested on this machine.")
             return EXIT_SKIPPED
-    runner = Runner(framework, program, args.timeout, frozenset(map(image_name, spec["setup"].get("images") or [])))
+    runner = Runner(framework, program, args.timeout, plan_images(spec))
     failed = skipped = 0
     for lab in spec["labs"]:
         try:
