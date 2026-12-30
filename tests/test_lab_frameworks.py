@@ -557,7 +557,7 @@ class DockerTests(FakeTools):
     def test_a_download_that_fails_is_reported_and_cleaned_up(self):
         self.docker(pull=1)
         self.assertIn("pull went wrong", self.run_cli("verify", self.spec_path, code=1))
-        self.assertEqual(self.subs(), ["config", "pull", "down"] * 2)
+        self.assertEqual(self.subs(), ["config", "pull", "down"])  # one try, not one more for the starter
 
     def test_a_cleanup_that_fails_is_reported_with_the_command_to_run(self):
         self.docker(down=1)
