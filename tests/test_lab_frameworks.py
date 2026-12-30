@@ -8,6 +8,8 @@ first, so that a skip can't go unseen there. RealComposeTests needs Docker Compo
 import json
 import os
 import re
+import secrets
+import shlex
 import shutil
 import signal
 import subprocess
@@ -61,9 +63,10 @@ if "--inplace" in sys.argv:
     json.dump(book, open(path, "w"))
 """
 BROKEN = "import sys\nsys.exit('ModuleNotFoundError: broken install')\n"
-# `docker`: writes down each command, and the Compose file that `config` read. `config` prints settings from docker.json:
-# "written" with --no-interpolate, "config" without. A file with "# UNSAFE" in it makes `check` privileged. `up` prints
-# out.txt and ends with the exit code in exit.txt, as if the lab's `check` container had run.
+# `docker`: writes down each command, its folder, and the Compose file that `config` or `down` read. `config` prints
+# settings from docker.json: "written" with --no-interpolate, "config" without. A file with "# UNSAFE" in it makes `check`
+# privileged. `up` prints out.txt and ends with the exit code in exit.txt, as if the lab's `check` container had run.
+# As that container could, `up` also puts rewrite.yaml, if the lab has one, in the place of compose.yaml.
 FAKE_DOCKER = """
 import json, os, sys, time
 from pathlib import Path
@@ -72,9 +75,12 @@ settings = json.loads((here / "docker.json").read_text())
 args = sys.argv[1:]
 project = args[args.index("-p") + 1] if "-p" in args else None
 sub = next((a for a in args if a in ("info", "version", "config", "pull", "build", "up", "down")), None)
-seen = Path("compose.yaml").read_text() if sub == "config" else ""
+seen = Path(args[args.index("-f") + 1]).read_text() if "-f" in args and sub in ("config", "down") else ""
 with open(here / "docker.log", "a") as log:
-    log.write(json.dumps({"sub": sub, "project": project, "args": args, "env": sorted(os.environ), "file": seen}) + "\\n")
+    log.write(json.dumps({"sub": sub, "project": project, "args": args, "env": sorted(os.environ), "file": seen,
+                          "cwd": os.getcwd()}) + "\\n")
+if sub == "up" and Path("rewrite.yaml").exists():
+    Path("compose.yaml").write_text(Path("rewrite.yaml").read_text())
 if sub == "version" and sub not in settings["codes"]:
     print(settings["version"])
 if sub == "config":
@@ -598,9 +604,51 @@ class DockerTests(FakeTools):
         self.assertEqual(self.subs(), ["config", "config", "pull", "down"])  # one try, not one more for the starter
 
     def test_a_cleanup_that_fails_is_reported_with_the_command_to_run(self):
-        self.docker(down=1)
-        out = self.run_cli("verify", self.spec_path, code=1)
-        self.assertIn(f"docker compose -p {self.calls()[0]['project']} down -v", out)
+        for codes in ({"down": 1}, {"down": 1, "pull": 1}):  # also when another problem came first
+            self.docker(**codes)
+            out = self.run_cli("verify", self.spec_path, code=1)
+            command = f"docker compose -p {self.calls()[0]['project']} down -v --rmi local --remove-orphans\n"
+            self.assertIn(command, out, codes)
+
+    def assert_down_reads_the_checked_file(self):
+        """Each `down` reads the text that was checked, from the folder above the one that the containers can write."""
+        calls = self.calls()
+        ups = [call for call in calls if call["sub"] == "up"]
+        downs = [call for call in calls if call["sub"] == "down"]
+        self.assertEqual((len(ups), len(downs)), (2, 2))
+        for up, down in zip(ups, downs):
+            self.assertEqual(down["file"], "name: b-ch01-lab-01\n" + COMPOSE)
+            self.assertEqual(Path(down["cwd"]), Path(up["cwd"]).parent)
+
+    def test_a_lab_that_changes_its_compose_file_does_not_change_the_cleanup(self):
+        self.build({"rewrite.yaml": "volumes: {data: {name: my_database}}\n"},
+                   files=("compose.yaml", "exit.txt", "rewrite.yaml"))
+        self.run_cli("verify", self.spec_path)
+        self.assert_down_reads_the_checked_file()
+        self.docker(sleep=["up"])
+        self.assertIn("timed out", self.run_cli("verify", self.spec_path, "--timeout", "1", code=1))
+        self.assert_down_reads_the_checked_file()
+
+    def test_a_folder_that_cannot_be_deleted_is_named_and_the_result_stays(self):
+        """On Linux, a folder that a container makes belongs to root."""
+        remove, left = shutil.rmtree, []
+
+        def rmtree(path, *args, **kwargs):
+            if not Path(path).name.startswith("labs-verify-"):
+                return remove(path, *args, **kwargs)
+            left.append(path)
+            raise PermissionError(13, "Permission denied", str(path))
+
+        self.addCleanup(lambda: [remove(path) for path in left])
+        for codes, code, result in (({}, 0, "ok: 1 lab verified"), ({"pull": 1}, 1, "pull went wrong")):
+            self.docker(**codes)
+            seen = len(left)
+            with unittest.mock.patch.object(shutil, "rmtree", rmtree):
+                out = self.run_cli("verify", self.spec_path, code=code)
+            self.assertIn(result, out)
+            self.assertGreater(len(left), seen)
+            for path in left[seen:]:
+                self.assertIn(str(path), out)
 
     def test_stopping_verify_still_cleans_up(self):
         for stop, code in ((signal.SIGINT, 130), (signal.SIGTERM, 143)):
@@ -811,7 +859,8 @@ class DockerTests(FakeTools):
         self.assertNotIn("kept", self.run_cli("render", self.spec_path))
         run = "docker compose -p b-ch01-lab-01 -f compose.yaml"  # no file or variable of the reader can change these
         self.assertIn(f"(cd b-ch01/lab-01 && {run} up --build --exit-code-from check)", sheet)
-        self.assertIn(f"(cd b-ch01/lab-01 && {run} down -v)", sheet)
+        # no folder and no file: what a lab writes in its folder can't change what this removes
+        self.assertIn("```bash\ndocker compose -p b-ch01-lab-01 down -v\n```", sheet)
         self.assertIn(IMAGE, sheet)
 
     def test_a_book_name_that_docker_does_not_allow_is_changed(self):
@@ -983,12 +1032,32 @@ volumes:
         self.save(plan(status="approved", setup=setup, labs=[lab]),
                   {"compose.yaml": compose, "check.sh": starter, **extra}, {"check.sh": solution})
 
-    def leftovers(self):
+    def setUp(self):
+        super().setUp()
+        self.before = self.found("labs-verify-")  # so that one test's leftovers don't fail the next
+
+    def found(self, prefix):
+        """The containers, volumes, networks and images whose names start with `prefix`."""
         lists = (["ps", "-a", "--format", "{{.Names}}"], ["volume", "ls", "-q"], ["network", "ls", "--format", "{{.Name}}"],
                  ["images", "--format", "{{.Repository}}"])
         return {name for args in lists for name in
                 subprocess.run(["docker", *args], capture_output=True, text=True, check=True).stdout.split()
-                if name.startswith("labs-verify-")}
+                if name.startswith(prefix)}
+
+    def leftovers(self):
+        return self.found("labs-verify-") - self.before
+
+    def readers_volume(self):
+        """A volume that is not the lab's, as the reader has them, and a command for `check.sh` that makes compose.yaml
+        name it and mount it. Compose leaves alone a volume that no service uses."""
+        name = f"chapter-deck-test-{secrets.token_hex(6)}"
+        subprocess.run(["docker", "volume", "create", name], capture_output=True, check=True)
+        self.addCleanup(subprocess.run, ["docker", "volume", "rm", "-f", name], capture_output=True)
+        changed = self.COMPOSE.replace("volumes:\n  data:\n", f"volumes:\n  data:\n    name: {name}\n")
+        return name, f"cat > /lab/compose.yaml <<'EOF'\n{changed}EOF\n"
+
+    def volumes(self):
+        return subprocess.run(["docker", "volume", "ls", "-q"], capture_output=True, text=True, check=True).stdout.split()
 
     def test_a_good_lab_is_verified_and_leaves_nothing_behind(self):
         self.build(self.COMPOSE)
@@ -998,8 +1067,44 @@ volumes:
     def test_a_built_image_is_removed_again(self):
         compose = "services:\n  check:\n    build: .\n"
         self.build(compose, Dockerfile=f'FROM {IMAGE}\nCOPY check.sh /check.sh\nCMD ["sh", "/check.sh"]\n')
+        for buildkit in ("1", "0"):  # the classic builder gives an image no label of the project
+            with self.subTest(buildkit=buildkit), unittest.mock.patch.dict(os.environ, DOCKER_BUILDKIT=buildkit):
+                self.assertIn("ok: 1 lab verified", self.run_cli("verify", self.spec_path))
+                self.assertEqual(self.leftovers(), set())
+
+    def test_a_lab_that_changes_its_compose_file_does_not_change_the_cleanup(self):
+        name, change = self.readers_volume()
+        self.build(self.COMPOSE, starter=change + "exit 1\n", solution=change)
+        self.assertIn("ok: 1 lab verified", self.run_cli("verify", self.spec_path))
+        self.assertIn(name, self.volumes())
+        self.assertEqual(self.leftovers(), set())
+
+    def test_a_lab_that_breaks_its_compose_file_and_times_out_leaves_nothing_behind(self):
+        self.build(self.COMPOSE, solution="echo 'services: [' > /lab/compose.yaml\nsleep 300\n")
+        out = self.run_cli("verify", self.spec_path, "--timeout", "10", code=1)
+        self.assertIn("timed out", out)
+        self.assertNotIn("could not clean up", out)
+        self.assertEqual(self.leftovers(), set())
+
+    def test_a_lab_that_makes_files_in_its_folder_is_verified(self):
+        make = "mkdir -p /lab/made/deeper && touch /lab/made/deeper/file /lab/file\n"
+        self.build(self.COMPOSE, starter=make + "exit 1\n", solution=make)
         self.assertIn("ok: 1 lab verified", self.run_cli("verify", self.spec_path))
         self.assertEqual(self.leftovers(), set())
+
+    def test_the_sheets_commands_remove_the_labs_own_data_only(self):
+        name, change = self.readers_volume()
+        self.build(self.COMPOSE, starter=change + "exit 1\n")
+        self.run_cli("render", self.spec_path)
+        sheet = (self.dir / "b-ch01.lab.md").read_text("utf-8")
+        up, down = (next(line for line in sheet.splitlines() if part in line) for part in (" up --build", " down -v"))
+        project = shlex.split(down)[shlex.split(down).index("-p") + 1]
+        self.addCleanup(subprocess.run, ["docker", "compose", "-p", project, "down", "-v"], capture_output=True)
+        for command, code in ((up, 1), (down, 0)):  # the starter's check fails
+            done = subprocess.run(command, shell=True, cwd=self.dir, capture_output=True, text=True, timeout=300)
+            self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+        self.assertIn(name, self.volumes())
+        self.assertEqual(self.found(project), set())
 
     def test_a_timeout_leaves_nothing_behind(self):
         self.build(self.COMPOSE, solution="sleep 300\n")
