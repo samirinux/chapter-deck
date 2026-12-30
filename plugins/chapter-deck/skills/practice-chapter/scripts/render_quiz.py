@@ -205,6 +205,11 @@ def _question(q: dict[str, Any], path: str, general: bool, haystack: str | None,
     return out
 
 
+def _right(q: dict[str, Any]) -> list[str]:
+    """The right options of a multiple-choice or multiple-selection question."""
+    return q["answer"] if q["type"] == SELECTION else [q["answer"]]
+
+
 def _quality(questions: list[dict[str, Any]], report: Report) -> None:
     """Warnings about the quiz as a whole: ways in which a reader could pass without knowing the chapter."""
     total = len(questions)
@@ -215,7 +220,7 @@ def _quality(questions: list[dict[str, Any]], report: Report) -> None:
 
     for kind in TYPES:
         if sum(q["type"] == kind for q in questions) / total > DOMINANT:
-            report.warnings.append(f"questions: most questions are {kind}; mix both types")
+            report.warnings.append(f"questions: most questions are {kind}; mix the types")
 
     answers = [q["answer"] for q in questions if q["type"] == TRUE_FALSE and isinstance(q["answer"], bool)]
     for value in (True, False):
@@ -233,10 +238,15 @@ def _quality(questions: list[dict[str, Any]], report: Report) -> None:
     if sum(q["new_situation"] for q in questions) / total < NEW_SHARE:
         report.warnings.append("questions: few questions use a new situation; apply more ideas to one")
 
-    choices = [q for q in questions if q["type"] == CHOICE and q["answer"] and q["wrong"]]
-    longest = sum(len(q["answer"]) > max(map(len, q["wrong"])) for q in choices)
+    choices = [q for q in questions if q["type"] in (CHOICE, SELECTION) and q["answer"] and q["wrong"]]
+    longest = sum(min(map(len, _right(q))) > max(map(len, q["wrong"])) for q in choices)
     if len(choices) >= 3 and longest * 2 > len(choices):
         report.warnings.append("questions: the right option is usually the longest; make the wrong ones as full")
+
+    numbers = [len(q["answer"]) for q in questions if q["type"] == SELECTION and q["answer"]]
+    if len(numbers) >= 3 and len(set(numbers)) == 1:
+        report.warnings.append("questions: every multiple-selection question has the same number of right answers; "
+                               "vary it")
 
 
 def validate(spec: Any, source: str | None = None) -> tuple[dict[str, Any], Report]:
@@ -308,8 +318,7 @@ def ordered_options(q: dict[str, Any]) -> list[tuple[str, bool]]:
     words, so a page that is made again looks the same, and a changed question leaves the others alone."""
     if q["type"] == TRUE_FALSE:
         return [("True", q["answer"] is True), ("False", q["answer"] is False)]
-    right = q["answer"] if q["type"] == SELECTION else [q["answer"]]
-    options = [*((a, True) for a in right), *((w, False) for w in q["wrong"])]
+    options = [*((a, True) for a in _right(q)), *((w, False) for w in q["wrong"])]
     return sorted(options, key=lambda o: hashlib.sha256(f"{q['question']}\0{o[0]}".encode()).digest())
 
 
@@ -523,7 +532,7 @@ def main(argv: list[str] | None = None) -> int:
         counts = {kind: sum(1 for q in spec["questions"] if q["type"] == kind) for kind in TYPES}
         quotes = "quotes checked against the source" if source is not None else "quotes NOT checked (no --source)"
         print(f"ok: {len(spec['questions'])} questions ({counts[TRUE_FALSE]} true/false, "
-              f"{counts[CHOICE]} multiple choice); {quotes}")
+              f"{counts[CHOICE]} multiple choice, {counts[SELECTION]} select all that apply); {quotes}")
         return 0
 
     out = args.output or default_output(args.spec)
