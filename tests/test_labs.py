@@ -862,6 +862,8 @@ class GuidedTests(Workspace):
     def test_verify_reports_code_that_does_not_run_or_never_ends(self):
         self.save(self.spec, starter={"demo.py": "size = 2\nraise SystemExit(4)\n"})
         self.assertIn("exit 4", self.run_cli("verify", self.spec_path, code=1))
+        self.save(self.spec, starter={"demo.py": "size = 2\nimport time; time.sleep(30)\n"})
+        self.assertIn("before any change", self.run_cli("verify", self.spec_path, "--timeout", "1", code=1))
         self.save(self.spec)
         self.with_change(to="import time; time.sleep(30); size = 3")
         self.assertIn("timed out", self.run_cli("verify", self.spec_path, "--timeout", "1", code=1))

@@ -313,6 +313,16 @@ class JupyterTests(FakeTools):
         self.save(spec, {"demo.ipynb": notebook('word = "a"\n', "print(word * 3)\n")}, {})
         self.assertIn("bbb", self.run_cli("verify", self.spec_path, code=1))
 
+    def test_the_sheet_of_a_guided_notebook_opens_it_and_runs_no_check(self):
+        entry = plan_lab(1, type="guided-demo", steps=["Read it."], files=["demo.ipynb"], experiments=[
+            {"file": "demo.ipynb", "from": "n = 1", "to": "n = 2", "see": "two", "why": "W"}])
+        self.save(self.spec(entry, mode="guided"), {"demo.ipynb": notebook("n = 1\n")}, {})
+        sheet = self.sheet()
+        self.assertIn("jupyter lab demo.ipynb", sheet)
+        self.assertIn("Run all its cells", sheet)
+        self.assertNotIn("jupyter execute", sheet)
+        self.assertIn("```python\nn = 1", sheet)
+
     def test_jupyter_that_is_missing_or_broken_skips_the_labs(self):
         (self.bin / "jupyter").unlink()
         self.assertIn("pip install jupyterlab", self.run_cli("verify", self.spec_path, code=3))
@@ -392,6 +402,10 @@ class DockerTests(FakeTools):
             self.put("lab-01", {name: "services: {}\n"}, {})
             self.assertIn(name, self.errors(self.good))
             (self.base / "starters/lab-01" / name).unlink()
+
+    def test_settings_that_the_solution_brings_are_checked_too(self):
+        self.put("lab-01", {}, {"compose.yaml": COMPOSE + "    env_file: /etc/passwd\n"})
+        self.assertIn("env_file", self.errors(self.good))
 
     # ----- a good run
 
@@ -523,6 +537,9 @@ class DockerTests(FakeTools):
                      f"# syntax=evil/image\nFROM {IMAGE}\n"):
             self.assertIn("evil/image", self.refused(self.built(text)), text)
 
+    def test_another_escape_character_is_refused(self):
+        self.assertIn("escape", self.refused(self.built(f"# escape=`\nFROM {IMAGE}\n")))
+
     def test_an_image_name_with_a_variable_is_refused(self):
         self.assertIn("variable", self.refused(self.built("ARG BASE=evil\nFROM $BASE\n")))
 
@@ -531,6 +548,11 @@ class DockerTests(FakeTools):
             self.assertIn("outside the lab", self.refused(self.built(f"FROM {IMAGE}\n", **over)), over)
         for over in ({"dockerfile_inline": "FROM x"}, {"network": "host"}, {"ssh": ["default"]}):
             self.assertIn(next(iter(over)), self.refused(self.built(f"FROM {IMAGE}\n", **over)), over)
+
+    def test_settings_that_are_not_json_are_refused(self):
+        self.program(self.bin / "docker", FAKE_DOCKER.replace("print(json.dumps(settings", "print('{oops') if 1 else print(json.dumps(settings"))
+        self.assertIn("printed no services", self.run_cli("verify", self.spec_path, code=1))
+        self.assertNotIn("up", self.subs())
 
     def test_a_missing_dockerfile_and_a_build_with_an_image_name_are_refused(self):
         self.assertIn("nope", self.refused(self.built(f"FROM {IMAGE}\n", dockerfile="nope")))
