@@ -238,10 +238,13 @@ def _quality(questions: list[dict[str, Any]], report: Report) -> None:
     if sum(q["new_situation"] for q in questions) / total < NEW_SHARE:
         report.warnings.append("questions: few questions use a new situation; apply more ideas to one")
 
-    choices = [q for q in questions if q["type"] in (CHOICE, SELECTION) and q["answer"] and q["wrong"]]
-    longest = sum(min(map(len, _right(q))) > max(map(len, q["wrong"])) for q in choices)
-    if len(choices) >= 3 and longest * 2 > len(choices):
-        report.warnings.append("questions: the right option is usually the longest; make the wrong ones as full")
+    # Each type on its own too: together, good questions of one type would hide the guessable ones of the other.
+    for kinds in ((CHOICE,), (SELECTION,), (CHOICE, SELECTION)):
+        choices = [q for q in questions if q["type"] in kinds and q["answer"] and q["wrong"]]
+        longest = sum(min(map(len, _right(q))) > max(map(len, q["wrong"])) for q in choices)
+        if len(choices) >= 3 and longest * 2 > len(choices):
+            report.warnings.append("questions: the right option is usually the longest; make the wrong ones as full")
+            break
 
     numbers = [len(q["answer"]) for q in questions if q["type"] == SELECTION and q["answer"]]
     if len(numbers) >= 3 and len(set(numbers)) == 1:

@@ -284,6 +284,19 @@ class ValidateTests(unittest.TestCase):
         warnings = self.warnings(quiz([mc(1, answer=long), ms(2, answer=[long, long + "!"]), mc(3)]))
         self.assertIn("longest", warnings)  # 2 of 3
 
+    def test_one_type_does_not_hide_the_longest_warning_of_the_other(self):
+        long = "The right option, written with much more care than all the others"
+
+        def longest(guessable):
+            choices = [mc(i, **({"answer": long} if "multiple-choice" in guessable else {})) for i in range(3)]
+            selections = [ms(10 + i, **({"answer": [long, long + "!"]} if "multiple-selection" in guessable else {}))
+                          for i in range(3)]
+            return self.warnings(quiz(choices + selections)).count("longest")
+        for guessable, times in ((["multiple-choice"], 1), (["multiple-selection"], 1),
+                                 (["multiple-choice", "multiple-selection"], 1), ([], 0)):
+            with self.subTest(guessable=guessable):
+                self.assertEqual(longest(guessable), times)
+
     def test_the_same_number_of_right_answers_every_time_is_a_warning(self):
         def counts(*numbers):
             return self.warnings(quiz([ms(i, answer=[f"r{j}" for j in range(n)], wrong=["x", "y"])
