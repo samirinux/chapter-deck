@@ -69,8 +69,12 @@ DOWNLOAD_TIMEOUT = 900  # seconds to download or build the images of one lab
 CLEANUP_TIMEOUT = 120
 COMPOSE = "compose.yaml"
 CHECK_SERVICE = "check"  # the service whose exit code is the result of the lab
-# Compose reads these before `docker compose config` prints the settings, so the settings don't show them.
-HIDDEN_SETTINGS = re.compile(r"\b(env_file|extends|include)\b[\"']?\s*:")
+# The settings that read other files. Compose reads those of `extends` and `include` before `docker compose config`
+# prints the settings, so the settings don't show them.
+READS_FILES = re.compile(r"\b(env_file|label_file|extends|include)\b")
+# A YAML tag can spell any word in code, such as `!!binary`. It starts where a value can start.
+YAML_TAG = re.compile(r"(?:^|[\s\[{,:?])!(?![\s=]|$)", re.M)
+DOCUMENT_MARKER = re.compile(r"(?:---|\.\.\.)(?:\s|$)")  # at the start of a line
 # What a lab may use. Everything else is refused, so a setting that nobody thought of can't reach the reader's machine.
 SERVICE_KEYS = frozenset("build cap_drop command cpus depends_on entrypoint environment expose healthcheck hostname image "
                          "init labels mem_limit networks platform ports read_only shm_size stdin_open stop_grace_period "
@@ -476,6 +480,12 @@ def check_compose(lab: dict, where: str, base: Path | None, errors: list[str]) -
     if base is None:
         return
     for folder in (base / STARTERS / lab["id"], base / "solutions" / lab["id"]):
+        for path in (folder.parent, folder, *sorted(folder.rglob("*"))):
+            name = path.relative_to(base.parent).as_posix()
+            if path.is_symlink():
+                errors.append(f"{where}files: {name} is a link, and a lab can't have one: put the files themselves there")
+            elif path.name.lower() == ".env":  # also .ENV: it is the same file on macOS and Windows
+                errors.append(f"{where}files: remove {name}. Compose reads it, and it can change what runs")
         for path in sorted(folder.glob("*compose*")):
             if path.name != COMPOSE:
                 errors.append(f"{where}files: remove {path.name}. Compose could read it too; use only {COMPOSE}")
@@ -483,12 +493,28 @@ def check_compose(lab: dict, where: str, base: Path | None, errors: list[str]) -
 
 
 def compose_text_problems(path: Path) -> list[str]:
-    lines = [re.sub(r"(^|\s)#.*", "", line) for line in (read_text(path) or "").splitlines()]
-    problems = [f"{COMPOSE} uses {found[1]}, which reads other files: write the settings in {COMPOSE}"
-                for line in lines if (found := HIDDEN_SETTINGS.search(line))]
-    if any(re.match(r"[\"']?name[\"']?\s*:", line) for line in lines):
-        problems.append(f"{COMPOSE} must have no name of its own: the script gives each copy a project name")
-    return problems
+    """Why this Compose file must not reach Docker, from its text alone. The rules are strict on purpose: they need no
+    YAML parser, so they also refuse some harmless files."""
+    try:
+        text = path.read_bytes().decode("utf-8")
+    except FileNotFoundError:
+        return []
+    except (OSError, UnicodeDecodeError):
+        return [f"{COMPOSE} can't be read as UTF-8 text"]
+    lines = text.splitlines()
+    rules = (
+        ("\ufeff" in text or "\0" in text, "must be plain UTF-8 text, without a byte order mark"),
+        ("$" in text.replace("$$", ""), "has a $, which Compose fills from the reader's variables: write the value "
+                                        "itself, or $$ for a dollar sign"),
+        ("\\" in text, "has a backslash, which can spell a setting in code: move such a command to a script file"),
+        (YAML_TAG.search(text), "has a YAML tag (a ! before a word), which can spell a setting in code: leave it out"),
+        (any(map(DOCUMENT_MARKER.match, lines)), "must be one YAML document: remove the --- or ... line"),
+        (any(re.match(r"[\"']?name[\"']?\s*:", line) for line in lines),
+         "must have no name of its own: the script gives each copy a project name"),
+    )
+    problems = [f"{COMPOSE} {why}" for broken, why in rules if broken]
+    return problems + [f"{COMPOSE} has the word {word}, of a setting that reads other files: don't use it, also not in "
+                       "a comment" for word in dict.fromkeys(READS_FILES.findall(text))]
 
 
 def check_command(lab: dict, where: str, errors: list[str]) -> None:
@@ -655,14 +681,20 @@ def run_command(lab: dict, base: Path, command: str) -> str:
     return f"(cd {shlex.quote(base.name)}/{lab['id']} && {command})"
 
 
-def check_command_of(lab: dict, framework: str) -> str:
+def compose_command(base: Path, lab_id: str) -> str:
+    """`docker compose` as the reader runs it. With -p and -f, no file or variable of the reader's can choose another
+    project or Compose file."""
+    return f"docker compose -p {project_name(base, lab_id)} -f {COMPOSE}"
+
+
+def check_command_of(lab: dict, base: Path, framework: str) -> str:
     """The command that the reader runs. Only a plain lab brings its own."""
     if framework == "pytest":
         return "python3 -m pytest -q"
     if framework == "jupyter":
         return f"jupyter execute {shlex.quote(notebook_of(lab))}"
     if framework == "docker":
-        return f"docker compose up --build --exit-code-from {CHECK_SERVICE}"
+        return f"{compose_command(base, lab['id'])} up --build --exit-code-from {CHECK_SERVICE}"
     return lab["check_command"]
 
 
@@ -726,9 +758,9 @@ def run_section(lab: dict, base: Path, framework: str) -> list[str]:
             return [*out, "Run all its cells, from the first to the last.", ""]
         out += ["Save the notebook before you run the check.", ""]
     title = "Run it" if guided else "Run the check"
-    out += [f"**{title}:**", "", fenced(run_command(lab, base, check_command_of(lab, framework)), "bash"), ""]
+    out += [f"**{title}:**", "", fenced(run_command(lab, base, check_command_of(lab, base, framework)), "bash"), ""]
     if framework == "docker":
-        clean = fenced(run_command(lab, base, "docker compose down -v"), "bash")
+        clean = fenced(run_command(lab, base, f"{compose_command(base, lab['id'])} down -v"), "bash")
         out += ["**Clean up after each run.** This removes the containers and the data of this lab only:", "", clean, ""]
     return out
 
