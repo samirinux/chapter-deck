@@ -42,6 +42,12 @@ def mc(n, concept="c1", **over):
             "explanation": f"WHY-{n}.", "evidence": "the cache", "look_up": f"LOOKUP-{n}", **over}
 
 
+def ms(n, concept="c1", **over):
+    return {"type": "multiple-selection", "concept": concept, "question": f"MS-{n}: which ones?",
+            "answer": [f"RIGHT-{n}a", f"RIGHT-{n}b"], "wrong": [f"WRONG-{n}a, which is a longer option", f"WRONG-{n}b"],
+            "explanation": f"WHY-{n}.", "evidence": "the cache", "look_up": f"LOOKUP-{n}", **over}
+
+
 def quiz(questions=None, **book):
     """A quiz with no errors and no warnings: 5 ideas, each with one question of each type."""
     if questions is None:
@@ -61,6 +67,17 @@ def blocks(page):
 def options(block):
     """The options of a question: right or wrong, the input's name, and the text."""
     return re.findall(r'<label class="opt (right|wrong)"><input type="radio" name="([^"]+)"><span>(.*?)</span>', block)
+
+
+def ticks(block):
+    """The tick boxes of a question: right or wrong, the input's name, the text, and the two marks."""
+    return re.findall(r'<label class="opt (right|wrong)"><input type="checkbox" name="([^"]+)"><span>(.*?)</span>'
+                      r'<span class="mark">(.*?)</span><span class="slip">(.*?)</span></label>', block)
+
+
+def multi_blocks(page):
+    """Each "Select all that apply" question of a page: its id, and its HTML."""
+    return re.findall(r'<fieldset class="q multi" id="(q\d+)">(.*?)</fieldset>', page, re.S)
 
 
 def rendered(spec, source=None, theme=None):
@@ -215,6 +232,81 @@ class ValidateTests(unittest.TestCase):
         self.assertNotIn("longest", longest(2))  # 2 of 5
         self.assertIn("longest", longest(3))
 
+    def test_select_all_that_apply_is_a_third_type(self):
+        normalised, report = rq.validate(quiz([ms(1, answer=[" One ", "Two"], wrong=[" Three ", "Four"])]), SOURCE)
+        self.assertEqual(report.errors, [])
+        question = normalised["questions"][0]
+        self.assertEqual((question["type"], question["answer"], question["wrong"]),
+                         ("multiple-selection", ["One", "Two"], ["Three", "Four"]))
+
+    def test_select_all_that_apply_needs_2_right_answers_and_1_wrong_option(self):
+        self.assertIn("questions[0].answer", self.one(ms(1, answer=["a"], wrong=["b", "c", "d"])))
+        self.assertIn("questions[0].wrong", self.one(ms(1, answer=["a", "b", "c", "d"], wrong=[])))
+        self.assertEqual(self.one(ms(1, answer=["a", "b"], wrong=["c", "d"])), "")
+        self.assertEqual(self.one(ms(1, answer=["a", "b", "c"], wrong=["d"])), "")
+
+    def test_select_all_that_apply_has_4_to_6_options(self):
+        def errors(right, wrong):
+            return self.one(ms(1, answer=[f"r{i}" for i in range(right)], wrong=[f"w{i}" for i in range(wrong)]))
+        for right, wrong in ((2, 1), (4, 3), (6, 1), (2, 5)):
+            self.assertIn("4 to 6 options", errors(right, wrong), (right, wrong))
+        for right, wrong in ((2, 2), (3, 1), (2, 4), (5, 1)):
+            self.assertEqual(errors(right, wrong), "", (right, wrong))
+
+    def test_select_all_that_apply_takes_lists_of_text(self):
+        for bad in ("a, b", True, 3, None, {"a": "b"}, ["a", ""], ["a", 2]):
+            self.assertIn("questions[0].answer: a list", self.one(ms(1, answer=bad)), repr(bad))
+            self.assertIn("questions[0].wrong: a list", self.one(ms(1, wrong=bad)), repr(bad))
+
+    def test_select_all_that_apply_has_no_option_twice(self):
+        for over in ({"answer": ["Its size", "its  SIZE"]}, {"wrong": ["Its age", "Its age"]},
+                     {"answer": ["Its size", "Its age"], "wrong": ["its size", "Its use"]}):
+            self.assertIn("same option", self.one(ms(1, **over)), over)
+
+    def test_select_all_that_apply_that_dominates_is_a_warning(self):
+        def mix(true_false, selection):
+            return self.warnings(quiz([tf(i, answer=i % 2 == 0) for i in range(true_false)]
+                                      + [ms(100 + i) for i in range(selection)]))
+        self.assertIn("most questions are multiple-selection", mix(2, 8))
+        self.assertNotIn("most questions are", mix(5, 5))
+
+    def test_right_options_that_are_all_longer_than_the_wrong_ones_are_a_warning(self):
+        long, longer = "A right option written with much more care than the others", "B" * 70
+
+        def longest(n, answer):
+            return self.warnings(quiz([ms(i, answer=answer) if i < n else ms(i) for i in range(5)]))
+        self.assertNotIn("longest", longest(2, [long, longer]))  # 2 of 5
+        self.assertIn("longest", longest(3, [long, longer]))
+        self.assertNotIn("longest", longest(5, [long, "Short"]))  # not every right one is longer
+
+    def test_multiple_choice_and_select_all_share_the_longest_warning(self):
+        long = "The right option, written with much more care than all the others"
+        warnings = self.warnings(quiz([mc(1, answer=long), ms(2, answer=[long, long + "!"]), mc(3)]))
+        self.assertIn("longest", warnings)  # 2 of 3
+
+    def test_one_type_does_not_hide_the_longest_warning_of_the_other(self):
+        long = "The right option, written with much more care than all the others"
+
+        def longest(guessable):
+            choices = [mc(i, **({"answer": long} if "multiple-choice" in guessable else {})) for i in range(3)]
+            selections = [ms(10 + i, **({"answer": [long, long + "!"]} if "multiple-selection" in guessable else {}))
+                          for i in range(3)]
+            return self.warnings(quiz(choices + selections)).count("longest")
+        for guessable, times in ((["multiple-choice"], 1), (["multiple-selection"], 1),
+                                 (["multiple-choice", "multiple-selection"], 1), ([], 0)):
+            with self.subTest(guessable=guessable):
+                self.assertEqual(longest(guessable), times)
+
+    def test_the_same_number_of_right_answers_every_time_is_a_warning(self):
+        def counts(*numbers):
+            return self.warnings(quiz([ms(i, answer=[f"r{j}" for j in range(n)], wrong=["x", "y"])
+                                       for i, n in enumerate(numbers)]))
+        self.assertIn("same number of right answers", counts(2, 2, 2))
+        self.assertIn("same number of right answers", counts(3, 3, 3, 3))
+        self.assertNotIn("same number", counts(2, 2))
+        self.assertNotIn("same number", counts(2, 3, 2))
+
+
 
 class RenderTests(unittest.TestCase):
     def test_every_question_is_on_the_page_in_order(self):
@@ -313,6 +405,52 @@ class RenderTests(unittest.TestCase):
         self.assertNotIn("In the chapter:", page)
         self.assertNotIn("not checked against your book", rendered(quiz()))
 
+    def test_select_all_that_apply_has_a_tick_box_for_every_option(self):
+        qid, block = multi_blocks(rendered(quiz([ms(1)])))[0]
+        self.assertEqual(qid, "q1")
+        found = {option: (kind, mark, slip) for kind, _, option, mark, slip in ticks(block)}
+        right, wrong = ("right", "Right answer", "You missed it"), ("wrong", "Not right", "You ticked it")
+        self.assertEqual(found, {"RIGHT-1a": right, "RIGHT-1b": right,
+                                 "WRONG-1a, which is a longer option": wrong, "WRONG-1b": wrong})
+        self.assertRegex(block, r'<label class="check"><input type="radio" name="[^"]+"><span>Check</span></label>')
+
+    def test_the_page_says_select_all_that_apply_and_not_how_many(self):
+        def legend(spec):
+            return re.search(r"<legend>(.*?)</legend>", rendered(spec)).group(1)
+        two = legend(quiz([ms(1)]))
+        self.assertIn("Select all that apply", two)
+        self.assertEqual(two, legend(quiz([ms(1, answer=["a", "b", "c"], wrong=["d"])])))
+
+    def test_select_all_that_apply_says_how_the_question_counts(self):
+        block = multi_blocks(rendered(quiz([ms(1)])))[0][1]
+        why = block[block.index('class="why"'):]
+        for needle in ("This counts as right.",
+                       "This counts as wrong. You need every right answer, and nothing else."):
+            self.assertIn(needle, why)
+            self.assertLess(why.index(needle), why.index("WHY-1."))
+
+    def test_every_input_of_select_all_that_apply_has_its_own_name(self):
+        names = re.findall(r'<input type="(?:radio|checkbox)" name="([^"]+)"', rendered(quiz([ms(1), ms(2), mc(3)])))
+        self.assertEqual(len(names), 5 + 5 + 3)
+        self.assertEqual(len(names), len(set(names)))
+
+    def test_the_script_sets_the_order_of_the_tick_boxes(self):
+        spec = quiz([ms(n) for n in range(12)])
+        page = rendered(spec)
+        orders = {tuple(kind for kind, *_ in ticks(block)) for _, block in multi_blocks(page)}
+        self.assertGreater(len(orders), 1, "the right options are always in the same places")
+        for q in spec["questions"]:
+            q["answer"].reverse()
+            q["wrong"].reverse()
+        self.assertEqual(page, rendered(spec))
+
+    def test_text_of_select_all_that_apply_is_escaped(self):
+        bad = '<script>alert("x")</script>'
+        page = rendered(quiz([ms(1, question=bad, answer=[bad + "a", bad + "b"], wrong=[bad + "c", bad + "d"])]))
+        self.assertNotIn("<script", page)
+        self.assertEqual(page.count(html.escape(bad)), 5)
+
+
 
 class CliTests(unittest.TestCase):
     def setUp(self):
@@ -352,11 +490,16 @@ class CliTests(unittest.TestCase):
 
     def test_check_writes_nothing_and_counts_the_questions(self):
         out = self.run_cli(self.spec, "--check", "--source", self.file("c.md", SOURCE))
-        self.assertIn("ok: 10 questions (5 true/false, 5 multiple choice); quotes checked against the source", out)
+        self.assertIn("ok: 10 questions (5 true/false, 5 multiple choice, 0 select all that apply); "
+                      "quotes checked against the source", out)
         self.assertEqual(self.pages(), [])
 
     def test_check_without_a_source_says_so(self):
         self.assertIn("quotes NOT checked", self.run_cli(self.spec, "--check"))
+
+    def test_check_counts_select_all_that_apply(self):
+        self.save(quiz([tf(1), mc(2), ms(3), ms(4)]))
+        self.assertIn("(1 true/false, 1 multiple choice, 2 select all that apply)", self.run_cli(self.spec, "--check"))
 
     def test_an_error_stops_the_page(self):
         self.save(quiz([tf(1, answer="yes")]))
@@ -462,6 +605,27 @@ class SkillTests(unittest.TestCase):
         readme = (PLUGIN / "README.md").read_text("utf-8")
         self.assertNotRegex(readme, r"practice-chapter (review|status)")
         self.assertIn("phone", readme)
+
+    def test_the_description_names_select_all_that_apply(self):
+        description = self.field("description")
+        self.assertIn("select all that apply", description.lower())
+        self.assertLess(len(description), 1536)
+
+    def test_the_skill_says_how_to_write_select_all_that_apply(self):
+        skill = self.skill_text()
+        for needle in ("`multiple-selection`", "1 question in 4", "Vary the number of right answers", "Which two",
+                       "One passage", "every option in `answer`", "final after **Check**"):
+            self.assertIn(needle, skill)
+
+    def test_the_schema_reference_gives_the_rules_of_the_third_type(self):
+        schema = " ".join((SKILL / "references/quiz-schema.md").read_text("utf-8").split())
+        for needle in ("`multiple-selection`", "4 to 6", "same number of right answers"):
+            self.assertIn(needle, schema)
+
+    def test_the_sample_quiz_shows_select_all_that_apply(self):
+        questions = json.loads(SAMPLE.read_text("utf-8"))["questions"]
+        found = {q["concept"]: len(q["answer"]) for q in questions if q["type"] == "multiple-selection"}
+        self.assertEqual(found, {"filling the cache": 2, "stale data": 3, "stampede": 2})
 
 
 class EvalFixtureTests(unittest.TestCase):

@@ -1,6 +1,6 @@
 ---
 name: practice-chapter
-description: Turn one book chapter into an offline quiz page of True/False and multiple-choice questions, for readers whose first language is not English. The reader taps an answer and sees if it is right, why, the sentence in the chapter that shows it, and where to read again, with a score at the end. The result is one self-contained HTML page that works on a phone, without a network. Use when the user wants to learn, study, remember, practise or be quizzed or tested on a chapter or book they are reading (PDF, EPUB, Markdown, text, HTML or Word file, web page URL, pasted text, or a paper book), says they read something but forget it, asks for flashcards or study questions about the ideas in their reading, or asks to change a quiz this skill made. For slides or a summary of a chapter, use summarize-chapter. For flash cards of a chapter's phrasal verbs and idioms, use phrases-chapter. For hands-on coding labs, use lab-chapter.
+description: Turn one book chapter into an offline quiz page of True/False, multiple-choice and "Select all that apply" questions, for readers whose first language is not English. The reader answers and sees if it is right, why, the sentence in the chapter that shows it, and where to read again, with a score at the end. The result is one self-contained HTML page that works on a phone, without a network. Use when the user wants to learn, study, remember, practise or be quizzed or tested on a chapter or book they are reading (PDF, EPUB, Markdown, text, HTML or Word file, web page URL, pasted text, or a paper book), says they read something but forget it, asks for flashcards or study questions about the ideas in their reading, or asks to change a quiz this skill made. For slides or a summary of a chapter, use summarize-chapter. For flash cards of a chapter's phrasal verbs and idioms, use phrases-chapter. For hands-on coding labs, use lab-chapter.
 argument-hint: "<path-or-URL-of-book-or-chapter> [chapter number or title]"
 ---
 
@@ -44,9 +44,13 @@ that the answers aren't checked against their book. The page says so too.
 2. **Write 10–20 questions**, at least 2 on each idea, following
    [references/quiz-schema.md](references/quiz-schema.md). Read it and
    [examples/sample-quiz.json](examples/sample-quiz.json) the first time.
-   - **Mix both types**, `true-false` and `multiple-choice`. About as many statements should be false as true.
+   - **Mix the three types**: `true-false`, `multiple-choice` and `multiple-selection` ("Select all that
+     apply"). About 1 question in 4 is `multiple-selection`. About as many statements should be false as true.
    - **Wrong options must be plausible**: the mistake of someone who half understood. Make them as long
-     and as exact as the right one.
+     and as exact as the right ones.
+   - **In a `multiple-selection` question**, the reader has to judge every option. Vary the number of right
+     answers, and never write it in the question ("Which two…"). One passage of the chapter supports all the
+     right answers, because the page shows one quote.
    - **Use ideas in new situations**, ones the chapter doesn't describe, in at least 1 question of 5. Set
      `new_situation` to `true` there. If you know the reader's work or life, set the situation there.
    - **One question must not answer another**: they are all on one page.
@@ -62,8 +66,9 @@ that the answers aren't checked against their book. The page says so too.
    [../summarize-chapter/references/web-pages.md](../summarize-chapter/references/web-pages.md) while the
    tab is still open, and leave out `--source`. Fix every `error`. Treat `warning`s as fixes too, unless
    you have a clear reason to keep them.
-3. Read each question once more against the chapter. The script can't tell if an answer is right. Is
-   exactly one option right? Is each statement clearly true or clearly false?
+3. Read each question once more against the chapter. The script can't tell if an answer is right. Is each
+   statement clearly true or clearly false? In a `multiple-choice` question, is exactly one option right? In a
+   `multiple-selection` question, is every option in `answer` right, and every option in `wrong` clearly wrong?
 4. Render: `python3 QUIZ <spec>.quiz.json`. It writes the `.html` beside the spec. The page uses the
    **dark** theme by default. For a light page, add `--theme light`, or set `"theme": "light"` in the spec.
 
@@ -74,8 +79,9 @@ Tell the reader the path of the page, the number of questions, and how to use it
 - Open it in a browser. For a phone, send the `.html` file to the phone (email, AirDrop or a chat) and
   open it there. It needs no network. If a tap does nothing in the phone's file preview, open the file
   in a browser.
-- Answer with the book closed. The first answer is final. The score is at the bottom, and "Start again"
-  clears it.
+- Answer with the book closed. The first answer is final. In "Select all that apply", tick the options and
+  tap **Check**: the answer is final after **Check**, and counts only if every tick is right and none is
+  missing. The score is at the bottom, and "Start again" clears it.
 - The page saves nothing: the answers may be gone when it is closed.
 
 The spec and the page hold the answers, so tell the reader not to open the `.json` file. End with one

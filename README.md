@@ -7,8 +7,8 @@
 A Claude Code plugin marketplace with one plugin, [`chapter-deck`](plugins/chapter-deck/README.md).
 It summarises a book chapter's main concepts as a slide deck for non-native English readers, with
 **Jargon buster** side boxes. It can also make flip cards of the chapter's phrasal verbs and idioms. It can also make a quiz page of
-True/False and multiple-choice questions that works offline, also on a phone. For a chapter of a
-technical book, it can propose hands-on labs, wait for your approval, and then build them with a check that you
+True/False, multiple-choice and "Select all that apply" questions that works offline, also on a phone. For a chapter
+of a technical book, it can propose hands-on labs, wait for your approval, and then build them with a check that you
 run.
 
 ## Install
@@ -56,8 +56,8 @@ The tests select words from JavaScript, so after a change to the click handler, 
 double-click one with a real mouse, on both sides of a card.
 
 `tests/test_quiz_page.py` opens a quiz page in headless Chrome at the size of a phone, with JavaScript off, and uses
-it with real taps and keys. It checks the feedback, the score, that the first answer is final, "Start again", the
-layout, and the message for an old browser. Without Chrome or Chromium, or on Windows, those tests are skipped. They
+it with real taps and keys. It checks the feedback, the score, that the first answer is final, the Check button of
+"Select all that apply", "Start again", the layout, and the message for an old browser. Without Chrome or Chromium, or on Windows, those tests are skipped. They
 can't test the file preview of an iPhone, so before a release, try the page on one:
 `python3 plugins/chapter-deck/skills/practice-chapter/scripts/render_quiz.py plugins/chapter-deck/skills/practice-chapter/examples/sample-quiz.json -o sample-quiz.html`.
 
