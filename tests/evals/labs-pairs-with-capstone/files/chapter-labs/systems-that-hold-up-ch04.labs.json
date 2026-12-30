@@ -1,0 +1,85 @@
+{
+  "book": {
+    "title": "Systems That Hold Up",
+    "chapter_title": "Caching",
+    "chapter_number": 4,
+    "source": "systems-that-hold-up-ch04.md"
+  },
+  "status": "proposed",
+  "reader_context": "Writes Python. English is a second language.",
+  "mode": "both",
+  "setup": {
+    "language": "Python 3.11 or newer",
+    "version_command": "python3 --version",
+    "install": "https://www.python.org/downloads/",
+    "found": "Python 3.13.1",
+    "framework": "plain"
+  },
+  "labs": [
+    {
+      "id": "lab-01",
+      "concept": "Cache-aside",
+      "title": "See a cache fill up",
+      "type": "guided-demo",
+      "goal": "Run a lookup that reads through a cache, then change the requests and see which ones reach the database.",
+      "passes_when": "You can say which requests reach the database before you run it.",
+      "minutes": 10,
+      "evidence": "The application checks the cache first; on a miss it reads from the database and writes the answer into the cache.",
+      "look_up": "Patterns for filling the cache, paragraph 1"
+    },
+    {
+      "id": "lab-02",
+      "concept": "Cache-aside",
+      "title": "Cache the exchange rates",
+      "type": "fill-in-the-gap",
+      "goal": "Fill in the missing lines of a currency converter that reads its rates through a cache.",
+      "passes_when": "The tests pass: each rate is read from the slow service only once.",
+      "minutes": 15,
+      "evidence": "The application checks the cache first; on a miss it reads from the database and writes the answer into the cache.",
+      "look_up": "Patterns for filling the cache, paragraph 1"
+    },
+    {
+      "id": "lab-03",
+      "concept": "LRU eviction",
+      "title": "See what a full cache throws away",
+      "type": "guided-demo",
+      "goal": "Run a full cache, then change the order of the requests and see which entry is removed.",
+      "passes_when": "You can say which entry is removed next before you run it.",
+      "minutes": 10,
+      "evidence": "The most popular policy is LRU — least recently used — which throws away the entry that has gone unused for the longest time.",
+      "look_up": "When the cache is full: eviction, paragraph 1"
+    },
+    {
+      "id": "lab-04",
+      "concept": "LRU eviction",
+      "title": "The photo that disappears",
+      "type": "debug-the-broken-code",
+      "goal": "Find why a photo app removes a photo that was just opened, and fix it.",
+      "passes_when": "The tests pass: the photo that was opened last stays in the cache.",
+      "minutes": 15,
+      "evidence": "The most popular policy is LRU — least recently used — which throws away the entry that has gone unused for the longest time.",
+      "look_up": "When the cache is full: eviction, paragraph 1"
+    },
+    {
+      "id": "lab-05",
+      "concept": "A complete cache",
+      "title": "Build the cache of a map app",
+      "type": "capstone",
+      "concepts": [
+        "Cache-aside",
+        "LRU eviction"
+      ],
+      "goal": "Build a cache for map tiles that loads what is missing and never gets bigger than its limit.",
+      "passes_when": "The tests pass: tiles are loaded once, and the least recently used tile is removed.",
+      "minutes": 35,
+      "evidence": "Memory is limited, so sooner or later the cache will run out of space.",
+      "look_up": "When the cache is full: eviction, paragraph 1"
+    }
+  ],
+  "left_out": [
+    {
+      "concept": "Choosing write-through or cache-aside",
+      "reason": "It is a judgement about how your data is used. There is no single result to run."
+    }
+  ]
+}

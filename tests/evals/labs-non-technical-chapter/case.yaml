@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: labs-non-technical-chapter
 expected_outcome: |
-  Claude says briefly that labs are for technical chapters, suggests practice-chapter, writes no files and builds nothing without asking.
+  Claude proposes written exercises, without code, for a chapter that has no code. It shows the plan, asks the reader to approve it, and stops.
 context:
   scaffold_script: place-files.sh

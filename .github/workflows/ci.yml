@@ -29,6 +29,15 @@ jobs:
       # Without Chrome, the layout tests would be skipped without a word. Fail here instead.
       - name: Show Chrome version
         run: google-chrome --version
+      # The same for the tests that run labs with the real pytest, Jupyter and Docker.
+      - name: Install pytest and JupyterLab
+        run: python -m pip install pytest jupyterlab
+      - name: Show the versions of pytest, Jupyter and Docker
+        run: |
+          python3 -m pytest --version
+          jupyter execute --version
+          docker compose version
+          docker info --format '{{.ServerVersion}}'
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
 

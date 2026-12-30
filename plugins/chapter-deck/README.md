@@ -2,7 +2,7 @@
 
 A Claude Code plugin that turns one book chapter into a slide deck of its **main concepts**, written
 for readers whose first language is not English. It can also make a quiz of the chapter that works offline, and
-hands-on labs for technical chapters.
+hands-on labs, or written exercises for a chapter without code.
 
 - **Concept slides**: the chapter's big idea, then 3–7 concepts, each with a one-sentence claim,
   short bullet points, and an example from the chapter.
@@ -32,18 +32,25 @@ chapter, that you do on your own, also on a phone and without a network:
 - **A score** at the end, and a "Start again" button. The page saves nothing.
 - **Checked against the chapter.** Each quote is checked against the chapter text.
 
-A third skill, **lab-chapter**, is for chapters of technical or programming books. Reading about code is
-not the same as writing it, so it makes **hands-on labs**:
+A third skill, **lab-chapter**, is for learning by doing. Reading about an idea is not the same as using it, so it
+makes **labs**:
 
-- **A plan first.** Claude reads the chapter and shows a plan: which concepts get a lab, the type of each
-  lab (predict then run, fill in the gap, debug the broken code, small build, or refactor), what you will do,
+- **You choose.** Claude asks what you want, unless you said it already:
+  - **Guided labs** (code that is ready: you run it, change it and see what happens), **exercises** (a task with a
+    check), or **both**: a pair for each concept.
+  - **Plain files**, **pytest**, **Jupyter notebooks** or **Docker Compose**, if they fit the chapter.
+  - **A capstone** at the end, if you want one: a project that uses the concepts together.
+- **A chapter without code** gets written exercises: a case to decide or a mistake to find, with a list to check your
+  own answer and a model answer.
+- **A plan first.** Claude shows a plan: which concepts get a lab, the type of each lab, what you will do,
   how you will know it works, the language and setup, and the time. Then it **stops and waits**. You approve
   the plan, or ask for changes (drop a lab, another type, another language, less time). Nothing is built
   before you approve.
-- **Then the labs.** For each lab you get starter code, a check that you run, hints that you open one at a time,
+- **Then the labs.** For each exercise you get starter code, a check that you run, hints that you open one at a time,
   and a solution in a separate file. Every lab quotes the chapter and says where to read again.
 - **Tested before you get them.** Claude runs each check with the solution (it must pass) and with the
-  starter (it must fail), so a lab can't be broken or already solved.
+  starter (it must fail), so a lab can't be broken or already solved. It also makes each change of a guided lab, and
+  checks that you will see what the lab says. Written exercises have nothing to run, so only Claude reads them again.
 
 The plugin also has a fourth skill, **phrases-chapter**, for the English of a chapter rather than its ideas. It turns
 the chapter's phrasal verbs and idioms into flip cards, one page per chapter:
@@ -130,15 +137,16 @@ Claude saves the cards in `chapter-cards/` in the current directory: `<book>-ch0
 A deck made before version 0.7.0 still has its appendix in the spec, but it no longer shows it. Ask Claude for flash
 cards of it, and Claude makes them from the same entries.
 
-To make hands-on labs for a chapter of a technical book:
+To make labs for a chapter:
 
 ```
 /chapter-deck:lab-chapter path/to/book.pdf 4
 ```
 
-Claude shows the lab plan and waits. Say that it is good, or say what to change, and Claude builds the labs.
-You can also ask in your own words, and say if you don't want to wait: *"Make me Python labs for chapter 4,
-just make them"*.
+Claude asks what kind of labs you want, shows the plan and waits. Say that it is good, or say what to change, and Claude
+builds the labs. You can also say it all at once: *"Make me guided labs and exercises for chapter 4 in Jupyter, with a
+capstone"*. If you don't want to wait, say so: *"Make me Python labs for chapter 4, just make them"*. Then you get
+exercises in plain files, with no capstone.
 
 Claude saves the labs in `chapter-labs/` in the current directory:
 
@@ -161,6 +169,15 @@ terminal in `chapter-labs/` and run the command that the lab sheet shows, for ex
 
 If you ask for changes later, your work is safe: Claude never replaces a lab folder that you have, unless you want
 a new copy. Then the old folder is kept as `lab-02-old`.
+
+**pytest and Jupyter** are not part of Python. If you don't have them, the lab sheet has the command that installs them
+in `chapter-labs/.venv`. Claude never installs them for you.
+
+**Docker labs** download images and start containers. The plan names every image, and nothing is downloaded before you
+approve it. When Claude tests a lab, the script first reads its settings. It refuses a lab that could reach folders
+outside the lab, your other volumes or networks, or that opens a port to the network. After each test it removes the
+containers, the volumes and the images that it built. Downloaded images stay on your computer. For your own copy of a
+lab, the lab sheet has the command that cleans up.
 
 You run the checks yourself: Claude never runs your code. For the ideas that have no lab (a judgement, a
 trade-off), make a quiz with `practice-chapter`.
@@ -209,27 +226,32 @@ python3 skills/practice-chapter/scripts/render_quiz.py my-chapter.quiz.json -o m
 `skills/practice-chapter/examples/` holds a sample quiz spec, made from the sample chapter.
 
 The labs work the same way. Claude writes a JSON spec, and the bundled `scripts/labs.py` (Python 3.11+,
-standard library only) checks it, shows the plan, writes the lab sheet and the solutions file, and verifies
-the labs. Because the script writes the lab sheet and the solutions file, a solution can't end up in the
+standard library only) finds the tools that work on your computer, checks the spec, shows the plan, writes the lab sheet
+and the solutions file, and verifies the labs. Because the script writes the lab sheet and the solutions file, a solution can't end up in the
 lab sheet. `render` and `verify` refuse a plan that you have not approved. The spec and the lab files are described in
-`skills/lab-chapter/references/lab-schema.md`.
+`skills/lab-chapter/references/lab-schema.md`, and the frameworks in `skills/lab-chapter/references/frameworks.md`.
 
 ```bash
+python3 skills/lab-chapter/scripts/labs.py tools --folder chapter-labs                        # do pytest, Jupyter and Docker work here?
 python3 skills/lab-chapter/scripts/labs.py check my-chapter.labs.json --source my-chapter.md   # errors, spoilers, quotes
 python3 skills/lab-chapter/scripts/labs.py plan my-chapter.labs.json                          # the plan, as Markdown
 python3 skills/lab-chapter/scripts/labs.py render my-chapter.labs.json                        # lab sheet, solutions, your copies
 python3 skills/lab-chapter/scripts/labs.py verify my-chapter.labs.json                        # run every check, in copies
 ```
 
-`skills/lab-chapter/examples/` holds three finished labs for the sample chapter: a spec and the files of each
-lab.
+`verify` ends with exit code 0 if every lab works, 1 if one doesn't, and 3 if a tool is missing and labs were not
+tested. A spec from an older version still works: it holds exercises in plain files.
+
+`skills/lab-chapter/examples/` holds three sets of finished labs for the sample chapter, each with a spec and the files
+of its labs: exercises, pairs with a capstone, and written exercises.
 
 ## Requirements
 
 `python3` (3.11 or newer) on `PATH`. No other dependencies for files and pasted text.
 
 For labs, you also need the runtime of the language that the chapter uses (for example Node.js or Go) to do
-them. Claude finds out if it is installed, and never installs anything. `python3` alone runs `labs.py`.
+them, and pytest, JupyterLab or Docker if you choose labs that use it. Claude finds out if it is installed, and never
+installs anything. `python3` alone runs `labs.py`.
 
 URLs also need the Claude in Chrome extension, connected to Claude Code: run `/chrome`, or start with
 `claude --chrome`.

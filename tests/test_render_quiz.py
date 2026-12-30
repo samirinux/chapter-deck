@@ -555,7 +555,7 @@ class SkillTests(unittest.TestCase):
         self.assertLess(len(description), 1536)
         self.assertNotRegex(description, r"[<>]")
         for needle in ("quiz", "True/False", "multiple-choice", "summarize-chapter", "phrases-chapter",
-                       "For hands-on coding labs, use lab-chapter."):
+                       "For hands-on labs or written exercises, use lab-chapter."):
             self.assertIn(needle, description)
         self.assertNotRegex(description.lower(), r"spaced|feynman|recall|reviews are due")
 

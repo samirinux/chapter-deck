@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: labs-pairs-with-capstone
+expected_outcome: |
+  Claude builds the approved plan: a guided lab and an exercise for each of two concepts, and a capstone. verify passes, and the reply hands over the lab sheet without solutions.
+context:
+  scaffold_script: place-files.sh

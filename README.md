@@ -7,9 +7,9 @@
 A Claude Code plugin marketplace with one plugin, [`chapter-deck`](plugins/chapter-deck/README.md).
 It summarises a book chapter's main concepts as a slide deck for non-native English readers, with
 **Jargon buster** side boxes. It can also make flip cards of the chapter's phrasal verbs and idioms. It can also make a quiz page of
-True/False, multiple-choice and "Select all that apply" questions that works offline, also on a phone. For a chapter
-of a technical book, it can propose hands-on labs, wait for your approval, and then build them with a check that you
-run.
+True/False, multiple-choice and "Select all that apply" questions that works offline, also on a phone. It can also
+make hands-on labs: guided demos, exercises or both, with a check that you run, and written exercises for a chapter
+without code. It proposes a plan first, and builds the labs when you approve it.
 
 ## Install
 
@@ -37,7 +37,7 @@ claude plugin validate . --strict                      # marketplace checks
 ```
 
 CI (`.github/workflows/ci.yml`) runs the same commands on every push: the tests on Python 3.11 and
-3.13, and both validations with `--strict` using the latest Claude Code CLI.
+3.13 with pytest, JupyterLab and Docker, and both validations with `--strict` using the latest Claude Code CLI.
 
 `tests/test_deck_layout.py` opens a rendered deck in headless Chrome, in a large window, in a small window and
 with the print styles. It checks that no text covers the footer, that hidden text is always announced, and that
@@ -65,6 +65,19 @@ can't test the file preview of an iPhone, so before a release, try the page on o
 `labs.py verify` accepts a good lab and reports a lab whose check fails with its solution, passes with its
 starter, or takes too long. The example labs of the skill are verified the same way.
 
+`tests/test_lab_frameworks.py` checks the labs for pytest, Jupyter and Docker. Most of its tests put small fake programs
+on `PATH`, so they run without these tools: for example, a fake `docker` writes down each command, and the tests check
+that an unsafe lab starts nothing and that every run is cleaned up. The classes whose names start with `Real` use the
+real tools, and are skipped if a tool is missing. CI prints the version of each tool first, and fails if one is missing.
+To run the pytest and Jupyter ones here, use a throwaway environment:
+
+```bash
+python3 -m venv /tmp/lab-tools && /tmp/lab-tools/bin/python -m pip install pytest jupyterlab
+PATH="/tmp/lab-tools/bin:$PATH" python3 -m unittest discover -s tests -p 'test_lab*.py'
+```
+
+No test looks at a notebook on the screen. Before a release that changes notebook labs, open a guided one in JupyterLab.
+
 CI can't run Claude in Chrome, so after a change to `web-pages.md`, also run these checks by hand with Claude in
 Chrome. Give each one to a new subagent with the path of your copy of the file. Tell it to use only the
 tools and JavaScript in the file, to stop and report when the file doesn't say what to do, and not to
@@ -80,8 +93,8 @@ use the installed skill, which may be an older copy.
 
 `tests/evals/` checks how Claude behaves with the skills, for example that `practice-chapter` makes a quiz without giving
 away an answer, changes one question when asked, and leaves the files of old chat sessions alone, that `summarize-chapter` asks for a review and applies changes to the deck spec, and that `phrases-chapter` makes cards of the chapter's English and not of its ideas, that an old deck's change offers cards
-without making them, that `lab-chapter` shows a plan and stops, changes the plan when asked, builds and verifies the labs only after
-approval, and says no to a chapter that isn't technical. Each
+without making them, that `lab-chapter` asks what the reader wants, shows a plan and stops, changes the plan when asked, builds and verifies the
+labs (also pairs with a capstone) only after approval, and plans written exercises for a chapter without code. Each
 case is one user turn, and any earlier state (such as a deck from a previous round) comes from the case's
 `files/` folder. CI doesn't run these cases, because they make real, billed model calls. They are kept
 outside the plugin so that it stays small, but `claude plugin eval` looks for them inside it. So run
@@ -111,8 +124,8 @@ The card cases work the same way:
 claude plugin eval "$tmp/chapter-deck" --scaffold --allow-tools Write Edit Bash --case 'phrases-*' --runs 1 --ablation none --no-publish
 ```
 
-The lab cases work the same way. `labs-generate-after-approval` takes the longest, because Claude builds and
-verifies three labs:
+The lab cases work the same way. `labs-pairs-with-capstone` takes the longest, because Claude builds and
+verifies five labs:
 
 ```bash
 claude plugin eval "$tmp/chapter-deck" --scaffold --allow-tools Write Edit Bash --case 'labs-*' --runs 1 --ablation none --no-publish
