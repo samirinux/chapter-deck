@@ -22,6 +22,7 @@ import tempfile
 import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import quote
 from xml.etree import ElementTree
 
@@ -43,6 +44,8 @@ WRITTEN = ("worked-example", "apply-to-a-case", "find-the-mistake")
 # What the labs run on. 'written' is for a chapter without code: there is nothing to run.
 FRAMEWORKS = {
     "plain": "plain files and the standard test tool of the language",
+    "pytest": "pytest",
+    "jupyter": "Jupyter notebooks",
     "written": "exercises in writing, without code",
 }
 # What the reader asked for, as the plan shows it. A spec from before 0.9.0 has no mode: it holds exercises.
@@ -52,6 +55,14 @@ MODES = {
     "both": "a guided lab for each concept, then an exercise on it in a new situation",
 }
 STATUSES = ("proposed", "approved")
+# How to install a tool that the labs use, in the folder that holds the lab sheet. Claude never runs these.
+INSTALL = {name: f"python3 -m venv .venv && .venv/bin/python -m pip install {package}"
+           for name, package in (("pytest", "pytest"), ("jupyter", "jupyterlab"))}
+# A lab with one of these has its own pytest settings. The others get an empty pytest.ini: without it, pytest reads
+# the settings of any project that the labs are inside.
+PYTEST_SETTINGS = ("pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "pyproject.toml", "tox.ini", "setup.cfg")
+TOOL_TIMEOUT = 120
+COLOURS = re.compile(r"\x1b\[[0-9;]*m")
 LAB_ID = re.compile(r"lab-[0-9]{2}\Z")
 # One command only: the logic of a check belongs in a check file, never in a shell line.
 SHELL = re.compile(r"[|&;<>`\r\n]|\$\(")
@@ -65,7 +76,7 @@ STARTERS = "starters"
 LANGUAGES = {".py": "python", ".js": "javascript", ".mjs": "javascript", ".ts": "typescript", ".java": "java",
              ".go": "go", ".rs": "rust", ".rb": "ruby", ".sh": "bash", ".c": "c", ".h": "c", ".cpp": "cpp",
              ".cs": "csharp", ".kt": "kotlin", ".swift": "swift", ".php": "php", ".sql": "sql", ".json": "json",
-             ".yaml": "yaml", ".yml": "yaml", ".html": "html", ".css": "css", ".md": "markdown", ".txt": "text"}
+             ".ipynb": "python", ".yaml": "yaml", ".yml": "yaml", ".html": "html", ".css": "css", ".md": "markdown", ".txt": "text"}
 EXIT_SKIPPED = 3
 
 
@@ -75,6 +86,17 @@ class LabError(Exception):
 
 class NotInstalled(Exception):
     """The program that a check needs is not on this machine."""
+
+
+class NotReady(Exception):
+    """The tool of a framework is missing, or it does not work. The text says why, and what to do."""
+
+
+class Runner(NamedTuple):
+    """How to run the labs of one spec: the framework, its program (None for plain files) and the time limit."""
+    framework: str
+    program: list[str] | None
+    timeout: float
 
 
 # ---------- checking a spec ----------
@@ -177,6 +199,39 @@ def read_text(path: Path) -> str | None:
         return path.read_text("utf-8")
     except (OSError, UnicodeDecodeError):
         return None
+
+
+def notebook_cells(book) -> list[dict]:
+    """The code cells of a notebook. Raises ValueError if it is not one."""
+    cells = book.get("cells") if isinstance(book, dict) else None
+    if not isinstance(cells, list) or not all(isinstance(cell, dict) for cell in cells):
+        raise ValueError("it has no list of cells")
+    return [cell for cell in cells if cell.get("cell_type") == "code"]
+
+
+def cell_source(cell: dict) -> str:
+    source = cell.get("source", "")
+    return "".join(map(str, source)) if isinstance(source, list) else str(source)
+
+
+def code_parts(path: Path) -> list[str] | None:
+    """The code of a file: the whole text, or each code cell of a notebook. None if it is not text."""
+    text = read_text(path)
+    if text is None or path.suffix.lower() != ".ipynb":
+        return None if text is None else [text]
+    try:
+        return [cell_source(cell) for cell in notebook_cells(json.loads(text))]
+    except ValueError:
+        return [text]
+
+
+def code_of(path: Path) -> str | None:
+    parts = code_parts(path)
+    return None if parts is None else "\n\n".join(parts)
+
+
+def notebook_of(lab: dict) -> str:
+    return next(name for name in lab["files"] if name.lower().endswith(".ipynb"))
 
 
 def outside(name: str) -> bool:
@@ -346,6 +401,7 @@ def check_build(lab: dict, where: str, base: Path | None, framework: str, errors
             "a written lab has nothing to run" if framework == "written" else f"the script sets it for {framework}"))
     if ("self_check" in lab or (framework == "written" and not guided)) and not is_texts(lab.get("self_check")):
         errors.append(f"{where}self_check must be a list of 1 or more texts")
+    check_framework(lab, where, base, framework, errors)
     if guided:
         if "solution" in lab:
             errors.append(f"{where}solution: a guided lab has no solution, because everything in it is ready")
@@ -365,6 +421,27 @@ def check_build(lab: dict, where: str, base: Path | None, framework: str, errors
     if base is None or len(errors) > problems:
         return
     check_spoilers(lab, where, base / STARTERS / lab["id"], base / "solutions" / lab["id"], solution_names, errors)
+
+
+def check_framework(lab: dict, where: str, base: Path | None, framework: str, errors: list[str]) -> None:
+    """The rules of one framework about the starter files."""
+    if framework != "jupyter" or not is_texts(lab.get("files")):
+        return
+    names = [name for name in lab["files"] if name.lower().endswith(".ipynb")]
+    if len(names) != 1:
+        errors.append(f"{where}files must have exactly one notebook (.ipynb)")
+    for name in names:
+        text = read_text(base / STARTERS / lab["id"] / name) if base and not outside(name) else None
+        if text is None:
+            continue
+        try:
+            cells = notebook_cells(json.loads(text))
+        except ValueError as e:
+            errors.append(f"{where}files: {name} is not a notebook: {e}")
+            continue
+        if any(cell.get("outputs") or cell.get("execution_count") for cell in cells):
+            errors.append(f"{where}files: {name} has saved outputs, which could show the answer. "
+                          "Empty outputs and execution_count in each cell")
 
 
 def check_command(lab: dict, where: str, errors: list[str]) -> None:
@@ -421,7 +498,7 @@ def check_guided(lab: dict, where: str, base: Path | None, errors: list[str], wa
         if name not in lab["files"]:
             errors.append(f"{here}.file: {name} is not in files")
             continue
-        found = (read_text(base / STARTERS / lab["id"] / name) or "").count(change["from"])
+        found = sum(part.count(change["from"]) for part in code_parts(base / STARTERS / lab["id"] / name) or [])
         if change["from"] == change["to"]:
             errors.append(f"{here} changes nothing: from and to are the same")
         elif found != 1:
@@ -434,16 +511,16 @@ def check_spoilers(lab: dict, where: str, start: Path, solved: Path, solution_na
     """The solution must not leak into the goal, the steps or the hints."""
     known: set[str] = set()
     for name in lab["files"]:
-        known.update(squash(line) for line in (read_text(start / name) or "").splitlines())
+        known.update(squash(line) for line in (code_of(start / name) or "").splitlines())
     fields = {"goal": lab["goal"], "passes_when": lab["passes_when"],
               "steps": " ".join(lab["steps"]), "hints": " ".join(lab["hints"]),
               "self_check": " ".join(lab.get("self_check", []))}
     fields = {key: squash(text) for key, text in fields.items()}
     for name in solution_names:
-        text = read_text(solved / name)
+        text = code_of(solved / name)
         if text is None:
             continue
-        mine = read_text(start / name)
+        mine = code_of(start / name)
         if mine is not None and mine == text:
             errors.append(f"{where}solution.files: {name} is the same as the starter file")
             continue
@@ -526,25 +603,34 @@ def link(base: Path, *parts: str) -> str:
     return quote("/".join((base.name, *parts)))
 
 
-def run_command(lab: dict, base: Path) -> str:
-    """The check, in a subshell: the reader's terminal stays in the same folder for the next lab."""
-    return f"(cd {shlex.quote(base.name)}/{lab['id']} && {lab['check_command']})"
+def run_command(lab: dict, base: Path, command: str) -> str:
+    """A command in the lab folder, in a subshell: the reader's terminal stays in the same folder for the next lab."""
+    return f"(cd {shlex.quote(base.name)}/{lab['id']} && {command})"
+
+
+def check_command_of(lab: dict, framework: str) -> str:
+    """The command that the reader runs. Only a plain lab brings its own."""
+    if framework == "pytest":
+        return "python3 -m pytest -q"
+    if framework == "jupyter":
+        return f"jupyter execute {shlex.quote(notebook_of(lab))}"
+    return lab["check_command"]
 
 
 def lab_sheet(spec: dict, base: Path) -> str:
-    book, labs, written = spec["book"], spec["labs"], framework_of(spec) == "written"
+    book, labs, framework = spec["book"], spec["labs"], framework_of(spec)
     out = [f"# Labs: {book['title']}, {book['chapter_title']}", "",
            "**Try each lab before you open the solutions.** Trying and failing first is how the idea stays.", "",
-           f"**Setup:** {setup_text(spec)}", "",
+           f"**Setup:** {setup_text(spec)}", "", *install_section(framework),
            "| # | Lab | Type | Time |", "|---|---|---|---|"]
     for lab in labs:
         out.append(f"| {lab['id']} | {cell(lab['title'])} | `{lab['type']}` | {lab['minutes']} min |")
     out.append(f"\n**Total time:** {sum(lab['minutes'] for lab in labs)} minutes")
-    if not written:
+    if framework != "written":
         out.append("\n**To run a check,** open a terminal in the folder that holds this file. "
                    "Every command below starts from there.")
     for lab in labs:
-        out += lab_section(lab, base, written)
+        out += lab_section(lab, base, framework)
     if spec.get("left_out"):
         out += ["## Concepts with no lab", ""]
         out += [f"- **{e['concept']}**: {e['reason']}" for e in spec["left_out"]]
@@ -563,7 +649,30 @@ def setup_text(spec: dict) -> str:
     return f"{setup['language']}. Check that it is installed with `{setup['version_command']}`.{install}"
 
 
-def lab_section(lab: dict, base: Path, written: bool) -> list[str]:
+def install_section(framework: str) -> list[str]:
+    """How the reader installs the tool of a framework, and turns it on."""
+    if framework not in INSTALL:
+        return []
+    return [f"**These labs use {FRAMEWORKS[framework]}.** If you don't have it yet, open a terminal in the folder that "
+            "holds this file, and install it there:", "", fenced(INSTALL[framework], "bash"), "",
+            "Then turn it on, once in each new terminal: `source .venv/bin/activate` "
+            "(on Windows: `.venv\\Scripts\\activate`).", ""]
+
+
+def run_section(lab: dict, base: Path, framework: str) -> list[str]:
+    guided = lab["type"] in GUIDED
+    out = []
+    if framework == "jupyter":
+        opened = run_command(lab, base, f"jupyter lab {shlex.quote(notebook_of(lab))}")
+        out += ["**Open the notebook:**", "", fenced(opened, "bash"), ""]
+        if guided:
+            return [*out, "Run all its cells, from the first to the last.", ""]
+        out += ["Save the notebook before you run the check.", ""]
+    title = "Run it" if guided else "Run the check"
+    return [*out, f"**{title}:**", "", fenced(run_command(lab, base, check_command_of(lab, framework)), "bash"), ""]
+
+
+def lab_section(lab: dict, base: Path, framework: str) -> list[str]:
     """One lab in the lab sheet."""
     out = ["", f"## {lab['id']}: {lab['title']}", "", f"**Concept:** {concept_of(lab)}  ",
            f"**Type:** `{lab['type']}`: {TYPES[lab['type']]}  ", f"**Time:** {lab['minutes']} minutes", ""]
@@ -574,9 +683,8 @@ def lab_section(lab: dict, base: Path, written: bool) -> list[str]:
     out += ["", "**Files:**", ""]
     out += [f"- [{name}]({link(base, lab['id'], *Path(name).parts)})" for name in lab["files"]]
     out.append("")
-    if not written:
-        title = "Run it" if lab["type"] in GUIDED else "Run the check"
-        out += [f"**{title}:**", "", fenced(run_command(lab, base), "bash"), ""]
+    if framework != "written":
+        out += run_section(lab, base, framework)
     if lab["type"] == "guided-demo":
         out += changes_section(lab)
     if lab.get("self_check"):
@@ -625,7 +733,7 @@ def solutions_sheet(spec: dict, base: Path) -> str:
         out += [f"## {lab['id']}: {lab['title']}", "", lab["solution"]["explanation"].strip(), "",
                 f"Read again: {lab['look_up']}", ""]
         for name in lab["solution"]["files"]:
-            text = read_text(base / "solutions" / lab["id"] / name)
+            text = code_of(base / "solutions" / lab["id"] / name)
             if text is None:
                 raise LabError(f"can't read {base.name}/solutions/{lab['id']}/{name} as text")
             out += [f"### {name}", "", fenced(text, LANGUAGES.get(Path(name).suffix.lower(), "")), ""]
@@ -633,6 +741,12 @@ def solutions_sheet(spec: dict, base: Path) -> str:
 
 
 # ---------- the reader's copies ----------
+
+def add_files(folder: Path, framework: str) -> None:
+    """What the script adds to each copy of a starter."""
+    if framework == "pytest" and not any((folder / name).exists() for name in PYTEST_SETTINGS):
+        (folder / "pytest.ini").touch()
+
 
 def give_copies(spec: dict, base: Path, fresh: list[str]) -> list[str]:
     """Copy each starter to lab-NN/ unless the reader has it already. Return messages about what was not replaced."""
@@ -647,6 +761,7 @@ def give_copies(spec: dict, base: Path, fresh: list[str]) -> list[str]:
             messages.append(f"moved the old {base.name}/{lab['id']} to {base.name}/{old.name}")
         if not mine.exists():
             shutil.copytree(starter, mine, ignore=shutil.ignore_patterns("__pycache__"))
+            add_files(mine, framework_of(spec))
         elif any(not (mine / name).is_file() or (mine / name).read_bytes() != (starter / name).read_bytes()
                  for name in lab["files"]):
             messages.append(f"kept {base.name}/{lab['id']}: it differs from the starter, so it may hold the reader's work. "
@@ -690,7 +805,7 @@ def tail(output: str, lines: int = 12) -> str:
     return "\n".join("      " + line for line in output.strip().splitlines()[-lines:]) or "      (no output)"
 
 
-def run_copy(lab: dict, base: Path, timeout: float, solved: bool = False,
+def run_copy(lab: dict, base: Path, runner: Runner, solved: bool = False,
              change: dict | None = None) -> tuple[int | None, str]:
     """Run a lab in a temporary copy of its starter, with the solution files or one change on top."""
     with tempfile.TemporaryDirectory(prefix="labs-verify-") as tmp:
@@ -700,37 +815,67 @@ def run_copy(lab: dict, base: Path, timeout: float, solved: bool = False,
             target = work / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(base / "solutions" / lab["id"] / name, target)
+        add_files(work, runner.framework)
         if change:
             make_change(work / change["file"], change)
-        return run_check(shlex.split(lab["check_command"]), work, timeout)
+        if runner.framework == "pytest":
+            return run_check([*runner.program, "-q"], work, runner.timeout)
+        if runner.framework == "jupyter":
+            return run_notebook(runner, work, notebook_of(lab))
+        code, output = run_check(shlex.split(lab["check_command"]), work, runner.timeout)
+        missing = re.search(r"No module named (pytest|jupyter)\b", output) if code else None
+        if missing:
+            raise NotInstalled(missing[1])
+        return code, output
+
+
+def run_notebook(runner: Runner, work: Path, name: str) -> tuple[int | None, str]:
+    """Run a notebook. The output is what its cells show, or the error of the cell that failed."""
+    code, output = run_check([*runner.program, "--inplace", name], work, runner.timeout)
+    if code != 0:
+        return code, COLOURS.sub("", output)
+    shown = []
+    for cell in notebook_cells(read_json(work / name)):
+        for item in cell.get("outputs", []):
+            text = item.get("text") or item.get("data", {}).get("text/plain") or ""
+            shown.append("".join(text))
+    return code, "\n".join(shown)
 
 
 def make_change(path: Path, change: dict) -> None:
-    path.write_text(path.read_text("utf-8").replace(change["from"], change["to"]), "utf-8")
+    if path.suffix.lower() != ".ipynb":
+        path.write_text(path.read_text("utf-8").replace(change["from"], change["to"]), "utf-8")
+        return
+    book = read_json(path)
+    for cell in notebook_cells(book):
+        cell["source"] = cell_source(cell).replace(change["from"], change["to"])
+    path.write_text(json.dumps(book), "utf-8")
 
 
-def verify_lab(lab: dict, base: Path, timeout: float) -> list[str]:
+def verify_lab(lab: dict, base: Path, runner: Runner) -> list[str]:
     """Run the lab on temporary copies. Return the problems found, empty if the lab works."""
     if lab["type"] in GUIDED:
-        return verify_guided(lab, base, timeout)
+        return verify_guided(lab, base, runner)
     problems = []
     for label in ("solution", "starter"):
-        code, output = run_copy(lab, base, timeout, solved=label == "solution")
+        code, output = run_copy(lab, base, runner, solved=label == "solution")
         must_pass = label == "solution" or lab["type"] == "refactor"
         if code is None:
-            problems.append(f"with the {label}: the check timed out after {timeout:g} seconds\n{tail(output)}")
+            problems.append(f"with the {label}: the check timed out after {runner.timeout:g} seconds\n{tail(output)}")
         elif must_pass and code != 0:
             problems.append(f"with the {label}: the check failed (exit {code}) but it must pass\n{tail(output)}")
         elif not must_pass and code == 0:
             problems.append(f"with the {label}: the check passed but it must fail, or it checks nothing")
+        elif not must_pass and runner.framework == "pytest" and code != 1:  # 1 is the only code for "a test failed"
+            problems.append(f"with the {label}: the tests never ran (exit {code}), so they show nothing\n{tail(output)}")
     return problems
 
 
-def verify_guided(lab: dict, base: Path, timeout: float) -> list[str]:
+def verify_guided(lab: dict, base: Path, runner: Runner) -> list[str]:
     """The code must run as it is, and each change must show something that was not there before."""
-    code, before = run_copy(lab, base, timeout)
+    code, before = run_copy(lab, base, runner)
     if code is None:
-        return [f"before any change: it timed out after {timeout:g} seconds\n{tail(before)}"]
+        return [f"before any change: it timed out after {runner.timeout:g} seconds\n{tail(before)}"]
     if code != 0:
         return [f"before any change: it failed (exit {code}) but it must run\n{tail(before)}"]
     problems = []
@@ -739,12 +884,55 @@ def verify_guided(lab: dict, base: Path, timeout: float) -> list[str]:
         if see in before:
             problems.append(f"change {n}: {see!r} is in the output before the change too, so it shows nothing new")
             continue
-        code, after = run_copy(lab, base, timeout, change=change)
+        code, after = run_copy(lab, base, runner, change=change)
         if code is None:
-            problems.append(f"change {n}: it timed out after {timeout:g} seconds\n{tail(after)}")
+            problems.append(f"change {n}: it timed out after {runner.timeout:g} seconds\n{tail(after)}")
         elif see not in after:
             problems.append(f"change {n}: {see!r} is not in the output\n{tail(after)}")
     return problems
+
+
+# ---------- the tools of the frameworks ----------
+
+def try_tool(argv: list[str], cwd: Path) -> tuple[bool, str]:
+    """Run a tool once. Return whether it works, and the last line that it printed."""
+    try:
+        code, output = run_check(argv, cwd, TOOL_TIMEOUT)
+    except NotInstalled:
+        return False, ""
+    except LabError as e:
+        return False, str(e)
+    lines = COLOURS.sub("", output).strip().splitlines()
+    return code == 0, lines[-1].strip() if lines else ""
+
+
+def find_tool(name: str, folder: Path) -> tuple[list[str], str]:
+    """Find a tool that works, on PATH or in <folder>/.venv. Return its command and a note. Raises NotReady.
+
+    It runs the tool: an installed tool can still be broken, for example Jupyter without a kernel.
+    """
+    scripts = folder.absolute() / ".venv" / ("Scripts" if os.name == "nt" else "bin")
+    program, command = {"pytest": ("python3", ["-m", "pytest"]), "jupyter": ("jupyter", ["execute"])}[name]
+    local = scripts / (program if name == "jupyter" else "python")
+    if os.name == "nt":
+        local = local.with_suffix(".exe")
+    reasons = []
+    with tempfile.TemporaryDirectory(prefix="labs-tools-") as tmp:
+        test = ["--version"]
+        if name == "jupyter":
+            code = {"cell_type": "code", "id": "one", "metadata": {}, "source": "1", "outputs": [], "execution_count": None}
+            (Path(tmp) / "test.ipynb").write_text(
+                json.dumps({"cells": [code], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}), "utf-8")
+            test = ["test.ipynb"]
+        for first, place in ((program, "on PATH"), (str(local), f"in {folder / '.venv'}")):
+            if first == str(local) and not local.exists():
+                continue
+            works, said = try_tool([first, *command, *test], Path(tmp))
+            if works:
+                return [first, *command], place
+            if said:
+                reasons.append(said)
+    raise NotReady(f"{'; '.join(reasons) or 'not installed'}\n  To install it, run this in {folder}: {INSTALL[name]}")
 
 
 # ---------- commands ----------
@@ -815,10 +1003,19 @@ def cmd_verify(args) -> int:
         print(f"not run: {', '.join(lab['id'] for lab in spec['labs'])}. Written labs have no code, so there is nothing "
               "to run. Read each model answer against its self_check list yourself")
         return 0
+    framework, program = framework_of(spec), None
+    if framework != "plain":
+        try:
+            program, _ = find_tool(framework, args.spec.parent)
+        except NotReady as e:
+            print(f"skipped: {', '.join(lab['id'] for lab in spec['labs'])}: {framework} is not ready here: {e}\n"
+                  "These labs were not tested on this machine.")
+            return EXIT_SKIPPED
+    runner = Runner(framework, program, args.timeout)
     failed = skipped = 0
     for lab in spec["labs"]:
         try:
-            problems = verify_lab(lab, base, args.timeout)
+            problems = verify_lab(lab, base, runner)
         except NotInstalled as e:
             skipped += 1
             print(f"skipped: {lab['id']} needs '{e}', which is not installed here. "
@@ -839,6 +1036,16 @@ def cmd_verify(args) -> int:
     guided = any(lab["type"] in GUIDED for lab in spec["labs"])
     print(f"ok: {count} lab{'s' * (count != 1)} verified: each check passes with its solution and fails with its starter"
           + ("; each guided lab runs, and its changes show what they say" if guided else ""))
+    return 0
+
+
+def cmd_tools(args) -> int:
+    for name in INSTALL:
+        try:
+            _, note = find_tool(name, args.folder)
+            print(f"{name}: ready, {note}")
+        except NotReady as e:
+            print(f"{name}: not ready: {e}")
     return 0
 
 
@@ -870,6 +1077,11 @@ def main(argv: list[str] | None = None) -> int:
                    help="give the reader a new copy of this lab, and keep the old folder as lab-NN-old")
     v = command("verify", cmd_verify, "run every check with its solution and with its starter, in temporary copies")
     v.add_argument("--timeout", type=positive_number, default=60, help="seconds allowed for one check (default 60)")
+
+    c = sub.add_parser("tools", help="run pytest, Jupyter and Docker once to see which of them work here")
+    c.add_argument("--folder", type=Path, default=Path("chapter-labs"),
+                   help="the folder of the labs, which can hold a .venv (default chapter-labs)")
+    c.set_defaults(func=cmd_tools)
 
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):

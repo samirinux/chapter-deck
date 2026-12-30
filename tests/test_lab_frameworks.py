@@ -252,7 +252,7 @@ class PytestTests(FakeTools):
         self.assertIn("setup.framework must be one of", self.errors(self.spec(plan_lab(1))))
 
 
-GAP, DONE = "total = None\nprint('total', total)\n", "total = 41 + 1\nprint('total', total)\n"
+GAP, DONE = "total = None\nprint('total', total)\n", "total = sum([40, 2])\nprint('total', total)\n"
 ASSERT = "assert total == 42, 'Not yet'\n"
 
 
@@ -290,7 +290,7 @@ class JupyterTests(FakeTools):
             self.assertIn("is not a notebook", self.errors(self.good), bad)
 
     def test_a_solution_cell_in_a_hint_is_a_spoiler(self):
-        self.good["labs"][0]["hints"] = ["Write total = 41 + 1 in the first cell."]
+        self.good["labs"][0]["hints"] = ["Write total = sum([40, 2]) in the first cell."]
         self.assertIn("gives away the solution", self.errors(self.good))
 
     def test_the_sheet_opens_the_notebook_and_the_solutions_show_code_not_json(self):
@@ -299,7 +299,7 @@ class JupyterTests(FakeTools):
         self.assertIn("(cd b-ch01/lab-01 && jupyter execute lab.ipynb)", sheet)
         self.assertIn("ave the notebook", sheet)
         solutions = (self.dir / "b-ch01.solutions.md").read_text("utf-8")
-        self.assertIn("```python\ntotal = 41 + 1", solutions)
+        self.assertIn("```python\ntotal = sum([40, 2])", solutions)
         self.assertNotIn("cell_type", solutions)
 
     def test_a_guided_notebook_is_changed_in_its_cells_and_read_from_its_outputs(self):
