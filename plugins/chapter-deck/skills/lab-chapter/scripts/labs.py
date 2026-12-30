@@ -1028,6 +1028,9 @@ def run_containers(runner: Runner, work: Path, name: str) -> tuple[int | None, s
         return docker_compose(work, project, *args, timeout=timeout)
 
     services = read_services(work, name, project, runner.images)
+    # A copy of the checked file, for `down`. The containers can change the one in the lab folder, but not this one:
+    # no setting may mount a folder above the lab.
+    shutil.copyfile(work / COMPOSE, work.parent / COMPOSE)
     downloads = [["build"]] if any(service.get("build") for service in services.values()) else []
     if any(service.get("image") for service in services.values()):
         downloads.insert(0, ["pull", "--ignore-buildable", "--policy", "missing"])
@@ -1041,9 +1044,11 @@ def run_containers(runner: Runner, work: Path, name: str) -> tuple[int | None, s
         result = compose("up", "--build", "--no-color", "--exit-code-from", CHECK_SERVICE, timeout=runner.timeout)
         finished = True
     finally:
-        code, output = compose("down", "-v", "--rmi", "local", "--remove-orphans", "--timeout", "5", timeout=CLEANUP_TIMEOUT)
+        code, output = docker_compose(work.parent, project, "down", "-v", "--rmi", "local", "--remove-orphans",
+                                      "--timeout", "5", timeout=CLEANUP_TIMEOUT)
         if code != 0:
-            message = f"could not clean up. Run this: docker compose -p {project} down -v\n{tail(output)}"
+            message = (f"could not clean up. Run this: docker compose -p {project} down -v --rmi local --remove-orphans\n"
+                       f"{tail(output)}")
             if finished:
                 raise LabError(message)
             print(message, file=sys.stderr)  # don't hide the problem that came first
