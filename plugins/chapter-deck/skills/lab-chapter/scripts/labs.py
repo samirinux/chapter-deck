@@ -766,7 +766,8 @@ def run_section(lab: dict, base: Path, framework: str) -> list[str]:
     title = "Run it" if guided else "Run the check"
     out += [f"**{title}:**", "", fenced(run_command(lab, base, check_command_of(lab, base, framework)), "bash"), ""]
     if framework == "docker":
-        clean = fenced(run_command(lab, base, f"{compose_command(base, lab['id'])} down -v"), "bash")
+        # No -f and no folder, so Compose reads no file: the containers can change the one in the lab folder.
+        clean = fenced(f"docker compose -p {project_name(base, lab['id'])} down -v", "bash")
         out += ["**Clean up after each run.** This removes the containers and the data of this lab only:", "", clean, ""]
     return out
 
