@@ -37,8 +37,8 @@ claude plugin validate . --strict                      # marketplace checks
 ```
 
 CI (`.github/workflows/ci.yml`) runs the same commands on every push: the tests on Python 3.11 and
-3.13 with pytest, JupyterLab and Docker, the Compose tests once more with Compose 2.30.0 (the oldest that the labs
-accept), and both validations with `--strict` using the latest Claude Code CLI.
+3.13 with pytest, JupyterLab and Docker, the Compose and Docker tests once more with Compose 2.30.0 (the oldest that
+the labs accept), and both validations with `--strict` using the latest Claude Code CLI.
 
 `tests/test_deck_layout.py` opens a rendered deck in headless Chrome, in a large window, in a small window and
 with the print styles. It checks that no text covers the footer, that hidden text is always announced, and that

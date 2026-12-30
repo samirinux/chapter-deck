@@ -766,7 +766,8 @@ def run_section(lab: dict, base: Path, framework: str) -> list[str]:
     title = "Run it" if guided else "Run the check"
     out += [f"**{title}:**", "", fenced(run_command(lab, base, check_command_of(lab, base, framework)), "bash"), ""]
     if framework == "docker":
-        clean = fenced(run_command(lab, base, f"{compose_command(base, lab['id'])} down -v"), "bash")
+        # No -f and no folder, so Compose reads no file: the containers can change the one in the lab folder.
+        clean = fenced(f"docker compose -p {project_name(base, lab['id'])} down -v", "bash")
         out += ["**Clean up after each run.** This removes the containers and the data of this lab only:", "", clean, ""]
     return out
 
@@ -922,8 +923,9 @@ def tail(output: str, lines: int = 12) -> str:
 @contextlib.contextmanager
 def lab_copy(lab: dict, base: Path, framework: str, solved: bool = False, change: dict | None = None):
     """A temporary copy of a lab's starter, with the solution files or one change on top."""
-    with tempfile.TemporaryDirectory(prefix="labs-verify-") as tmp:
-        work = Path(tmp).resolve() / lab["id"]
+    tmp = tempfile.TemporaryDirectory(prefix="labs-verify-")
+    try:
+        work = Path(tmp.name).resolve() / lab["id"]
         shutil.copytree(base / STARTERS / lab["id"], work)
         for name in lab["solution"]["files"] if solved else []:
             target = work / name
@@ -933,6 +935,12 @@ def lab_copy(lab: dict, base: Path, framework: str, solved: bool = False, change
         if change:
             make_change(work / change["file"], change)
         yield work
+    finally:
+        try:
+            tmp.cleanup()
+        except PermissionError:  # on Linux, what a container makes belongs to root
+            print(f"note: could not delete {tmp.name}, a temporary folder: a lab container made files in it that only "
+                  "an administrator can delete", file=sys.stderr)
 
 
 def run_copy(lab: dict, base: Path, runner: Runner, solved: bool = False,
@@ -1028,6 +1036,9 @@ def run_containers(runner: Runner, work: Path, name: str) -> tuple[int | None, s
         return docker_compose(work, project, *args, timeout=timeout)
 
     services = read_services(work, name, project, runner.images)
+    # A copy of the checked file, for `down`. The containers can change the one in the lab folder, but not this one:
+    # no setting may mount a folder above the lab.
+    shutil.copyfile(work / COMPOSE, work.parent / COMPOSE)
     downloads = [["build"]] if any(service.get("build") for service in services.values()) else []
     if any(service.get("image") for service in services.values()):
         downloads.insert(0, ["pull", "--ignore-buildable", "--policy", "missing"])
@@ -1041,9 +1052,11 @@ def run_containers(runner: Runner, work: Path, name: str) -> tuple[int | None, s
         result = compose("up", "--build", "--no-color", "--exit-code-from", CHECK_SERVICE, timeout=runner.timeout)
         finished = True
     finally:
-        code, output = compose("down", "-v", "--rmi", "local", "--remove-orphans", "--timeout", "5", timeout=CLEANUP_TIMEOUT)
+        code, output = docker_compose(work.parent, project, "down", "-v", "--rmi", "local", "--remove-orphans",
+                                      "--timeout", "5", timeout=CLEANUP_TIMEOUT)
         if code != 0:
-            message = f"could not clean up. Run this: docker compose -p {project} down -v\n{tail(output)}"
+            message = (f"could not clean up. Run this: docker compose -p {project} down -v --rmi local --remove-orphans\n"
+                       f"{tail(output)}")
             if finished:
                 raise LabError(message)
             print(message, file=sys.stderr)  # don't hide the problem that came first
