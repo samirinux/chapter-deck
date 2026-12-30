@@ -37,7 +37,8 @@ claude plugin validate . --strict                      # marketplace checks
 ```
 
 CI (`.github/workflows/ci.yml`) runs the same commands on every push: the tests on Python 3.11 and
-3.13 with pytest, JupyterLab and Docker, and both validations with `--strict` using the latest Claude Code CLI.
+3.13 with pytest, JupyterLab and Docker, the Compose tests once more with Compose 2.30.0 (the oldest that the labs
+accept), and both validations with `--strict` using the latest Claude Code CLI.
 
 `tests/test_deck_layout.py` opens a rendered deck in headless Chrome, in a large window, in a small window and
 with the print styles. It checks that no text covers the footer, that hidden text is always announced, and that
@@ -74,6 +75,18 @@ To run the pytest and Jupyter ones here, use a throwaway environment:
 ```bash
 python3 -m venv /tmp/lab-tools && /tmp/lab-tools/bin/python -m pip install pytest jupyterlab
 PATH="/tmp/lab-tools/bin:$PATH" python3 -m unittest discover -s tests -p 'test_lab*.py'
+```
+
+`RealComposeTests` needs Docker Compose, but no running Docker. Without Docker, put a `docker` script on `PATH` that
+calls the standalone Compose program from [Compose's releases](https://github.com/docker/compose/releases). This is
+for macOS or Linux on x86_64; on an Apple Silicon Mac, end the file name with `darwin-aarch64`:
+
+```bash
+mkdir -p /tmp/compose && cd /tmp/compose
+curl -sSfL -o docker-compose "https://github.com/docker/compose/releases/download/v5.1.3/docker-compose-$(uname -s | tr A-Z a-z)-x86_64"
+printf '#!/bin/sh\n[ "$1" = compose ] || exit 1\nshift\nexec /tmp/compose/docker-compose "$@"\n' > docker
+chmod +x docker docker-compose && cd -
+PATH="/tmp/compose:$PATH" python3 -m unittest discover -s tests -p 'test_lab_frameworks.py' -k RealComposeTests
 ```
 
 No test looks at a notebook on the screen. Before a release that changes notebook labs, open a guided one in JupyterLab.

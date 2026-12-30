@@ -169,9 +169,14 @@ and looks for the text in `see`. Fix and repeat until `verify` prints `ok`. Writ
 
 If it exits with code 3, a tool is missing or doesn't work here. Tell the reader that the labs were not tested on this
 machine, and give them the install command that it printed. For Docker, `verify` can take many minutes the first time,
-because it downloads images: run it in the background, or with a long time limit. If it refuses a setting, change the
-Compose file. Never look for a way around the refusal. An image that is not in the approved plan is a change of the
-plan: ask the reader first.
+because it downloads images: run it in the background, or with a long time limit. If `verify` or `render` refuses a
+setting, change the Compose file. Never look for a way around the refusal. An image that is not in the approved plan is a
+change of the plan: ask the reader first.
+
+For Docker, `render` also exits with code 3 if Docker Compose is missing or older than 2.30: the settings can't be
+checked, so it writes nothing. Tell the reader that there is no lab sheet yet, give them the message that it printed, and
+run `render` again after they install or update Docker. Never write the lab sheet yourself, and never give them a command
+that runs these labs.
 
 Run `render` last: it copies each starter to the reader's `lab-NN/`, but never replaces a folder that is already
 there. If you changed a starter after that, run `render <spec> --fresh lab-NN` for that lab only. It gives the

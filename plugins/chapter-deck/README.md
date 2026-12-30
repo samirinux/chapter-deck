@@ -173,9 +173,11 @@ a new copy. Then the old folder is kept as `lab-02-old`.
 **pytest and Jupyter** are not part of Python. If you don't have them, the lab sheet has the command that installs them
 in `chapter-labs/.venv`. Claude never installs them for you.
 
-**Docker labs** download images and start containers. The plan names every image, and nothing is downloaded before you
-approve it. When Claude tests a lab, the script first reads its settings. It refuses a lab that could reach folders
-outside the lab, your other volumes or networks, or that opens a port to the network. After each test it removes the
+**Docker labs** need Docker with Compose 2.30 or newer. They download images and start containers. The plan names every
+image, and nothing is downloaded before you approve it. Before you get a lab sheet, and before Claude tests a lab, the
+script reads the lab's settings. It refuses a lab that could reach folders outside the lab, take files or variables from
+your computer, reach your other volumes or networks, or open a port to the network. The commands on the lab sheet name
+the project and the Compose file, so that variables in your shell can't choose others. After each test it removes the
 containers, the volumes and the images that it built. Downloaded images stay on your computer. For your own copy of a
 lab, the lab sheet has the command that cleans up.
 
@@ -240,7 +242,10 @@ python3 skills/lab-chapter/scripts/labs.py verify my-chapter.labs.json          
 ```
 
 `verify` ends with exit code 0 if every lab works, 1 if one doesn't, and 3 if a tool is missing and labs were not
-tested. A spec from an older version still works: it holds exercises in plain files.
+tested. For Docker labs, `render` reads the settings first. It writes nothing and ends with 1 if they are refused, and
+with 3 if Docker Compose is missing or older than 2.30. Docker need not run to read them: `render` then works, and
+`verify` ends with 3, or with 1 if they are refused. A spec from an older version still works: it holds exercises in
+plain files.
 
 `skills/lab-chapter/examples/` holds three sets of finished labs for the sample chapter, each with a spec and the files
 of its labs: exercises, pairs with a capstone, and written exercises.
@@ -250,8 +255,8 @@ of its labs: exercises, pairs with a capstone, and written exercises.
 `python3` (3.11 or newer) on `PATH`. No other dependencies for files and pasted text.
 
 For labs, you also need the runtime of the language that the chapter uses (for example Node.js or Go) to do
-them, and pytest, JupyterLab or Docker if you choose labs that use it. Claude finds out if it is installed, and never
-installs anything. `python3` alone runs `labs.py`.
+them, and pytest, JupyterLab or Docker (with Compose 2.30 or newer) if you choose labs that use it. Claude finds out if
+it is installed, and never installs anything. `python3` alone runs `labs.py`.
 
 URLs also need the Claude in Chrome extension, connected to Claude Code: run `/chrome`, or start with
 `claude --chrome`.

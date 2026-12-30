@@ -8,7 +8,7 @@ One spec uses one framework, in `setup.framework`. The script sets the command t
 | `plain` | nothing else fits better. It is also the choice if another tool isn't ready | the language only |
 | `pytest` | the chapter is about Python and tests, or the reader uses pytest | pytest |
 | `jupyter` | the chapter is about data, plots or numbers, or the reader wants to see each step | JupyterLab |
-| `docker` | the chapter is about services that work together: databases, queues, networks, deployment | Docker, running |
+| `docker` | the chapter is about services that work together: databases, queues, networks, deployment | Docker with Compose 2.30 or newer, running |
 | `written` | the chapter has nothing to run | nothing |
 
 `python3 LABS tools --folder chapter-labs` runs each tool once, and says if it works. It looks on `PATH` and in
@@ -41,8 +41,9 @@ give the reader the command, or offer `plain`.
 ## `docker`
 
 Write a `compose.yaml` in each lab, with a service named **`check`**. The command is
-`docker compose up --build --exit-code-from check`: the exit code of `check` is the result. When any container stops,
-Compose stops all of them, so `check` must be the only service that ends. Let it wait for the others with `depends_on`
+`docker compose up --build --exit-code-from check`: the exit code of `check` is the result. On the lab sheet it also
+has `-p <project> -f compose.yaml`, so that no variable in the reader's shell and no file in the folder can pick
+another project or Compose file. When any container stops, Compose stops all of them, so `check` must be the only service that ends. Let it wait for the others with `depends_on`
 and `condition: service_healthy`. In a guided lab, `check` runs the demo and prints what the reader will see.
 
 ```yaml
@@ -59,20 +60,35 @@ services:
     healthcheck: {test: ["CMD", "pg_isready", "-U", "postgres"], interval: 1s, retries: 30}
 ```
 
-`verify` starts containers on the reader's machine, so a lab may only do little. `verify` reads the settings before it
-starts anything, and refuses:
+`verify` starts containers on the reader's machine, so a lab may only do little. It reads the settings before it starts
+anything, first as the file writes them and then as Docker fills them in. `render` reads them the same way, and writes
+nothing if they are refused. Refused:
 
 - an image that is not in `setup.images`, also in a Dockerfile (`FROM`, `COPY --from`). Write each image with a fixed
   version, and never with a variable;
 - a folder outside the lab, and `build` from outside the lab;
 - a port without `127.0.0.1:` in front, such as `"8080:80"`. Write `"127.0.0.1:8080:80"`;
 - a volume or network that is `external`, or has its own `name`, `driver` or options;
-- `env_file`, `extends`, `include`, a second Compose file, and a `name:` for the project: each copy gets its own;
-- `privileged`, `network_mode`, `pid`, `cap_add`, `devices`, `container_name`, `secrets`, and every other setting that a
-  lab doesn't need.
+- a name in `environment` or in `build.args` with no value, such as `- API_KEY`: it would take the reader's own. Write
+  `- API_KEY=lab`;
+- `env_file`, `label_file`, `profiles`, `privileged`, `network_mode`, `pid`, `cap_add`, `devices`, `container_name`,
+  `secrets`, and every other setting that a lab doesn't need;
+- in the lab folder: a link, a `.env` file, or a second Compose file.
+
+The text of `compose.yaml` has stricter rules, because some settings can't be seen after Docker reads it:
+
+- no `$`, because Compose fills `$NAME` from the reader's shell. Write `$$` for a dollar sign;
+- no backslash, and no YAML tag such as `!!str` or `!reset`. Put a command that needs `\n` in a script file;
+- never the words `env_file`, `label_file`, `extends` or `include`, also not in a comment;
+- one YAML document: no `---` or `...` line;
+- plain UTF-8, without a byte order mark;
+- no `name:` for the project: each copy gets its own.
+
+`render` and `verify` need Docker Compose 2.30 or newer to read the settings. Docker need not run for that: `render`
+then writes the lab sheet, and `verify` says that the labs were not tested.
 
 Each run is a project of its own, and `verify` always removes its containers, its volumes and the images it built.
-Downloaded images stay. The sheet gives the reader `docker compose down -v` to clean up their own copy.
+Downloaded images stay. The sheet gives the reader a `down -v` command to clean up their own copy.
 
 ## `written`
 

@@ -40,6 +40,20 @@ jobs:
           docker info --format '{{.ServerVersion}}'
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+      # The oldest Compose that labs.py accepts. What it shows of a file must be enough to check it, too.
+      - name: Run the Compose tests with Compose 2.30.0
+        env:
+          SHA256: 1cddcb3399cc68c385796a6ab441ab5734d4c6a0cb4713bd2bf3f0d384550a38
+        run: |
+          dir="$RUNNER_TEMP/compose-2.30.0"
+          mkdir -p "$dir"
+          curl -sSfL -o "$dir/docker-compose" https://github.com/docker/compose/releases/download/v2.30.0/docker-compose-linux-x86_64
+          echo "$SHA256  $dir/docker-compose" | sha256sum -c
+          printf '#!/bin/sh\n[ "$1" = compose ] || exit 1\nshift\nexec %s "$@"\n' "$dir/docker-compose" > "$dir/docker"
+          chmod +x "$dir/docker" "$dir/docker-compose"
+          export PATH="$dir:$PATH"
+          docker compose version
+          python -m unittest discover -s tests -p 'test_lab_frameworks.py' -k RealComposeTests -v
 
   validate:
     name: Validate plugin and marketplace
