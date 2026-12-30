@@ -33,9 +33,18 @@ TYPES = {
     "debug-the-broken-code": "Find and fix the one bug that the chapter warns about.",
     "small-build": "Build one small piece from an empty module.",
     "refactor": "Improve working code without changing what it does.",
+    "worked-example": "Read a finished example, step by step, and see how the idea is used.",
+    "apply-to-a-case": "Use the idea on a new case, in writing.",
+    "find-the-mistake": "Find what is wrong in a short text, and say why.",
     "capstone": "Use the ideas of the chapter together in one project.",
 }
-GUIDED = ("guided-demo",)
+GUIDED = ("guided-demo", "worked-example")
+WRITTEN = ("worked-example", "apply-to-a-case", "find-the-mistake")
+# What the labs run on. 'written' is for a chapter without code: there is nothing to run.
+FRAMEWORKS = {
+    "plain": "plain files and the standard test tool of the language",
+    "written": "exercises in writing, without code",
+}
 # What the reader asked for, as the plan shows it. A spec from before 0.9.0 has no mode: it holds exercises.
 MODES = {
     "guided": "guided labs, with code that is ready to run and to change",
@@ -76,6 +85,11 @@ def is_text(value) -> bool:
 
 def is_texts(value) -> bool:
     return isinstance(value, list) and bool(value) and all(is_text(v) for v in value)
+
+
+def framework_of(spec: dict):
+    setup = spec.get("setup")
+    return setup.get("framework", "plain") if isinstance(setup, dict) else "plain"
 
 
 def one_of(value, names) -> bool:
@@ -189,7 +203,11 @@ def check(spec, source: str | None = None, base: Path | None = None) -> tuple[li
         errors.append("status must be 'proposed' or 'approved'")
     approved = status == "approved"
     setup = spec.get("setup") if isinstance(spec.get("setup"), dict) else {}
-    for key in ("language", "version_command"):
+    framework = framework_of(spec)
+    if not one_of(framework, FRAMEWORKS):
+        errors.append(f"setup.framework must be one of: {', '.join(FRAMEWORKS)}")
+        framework = "plain"
+    for key in ("language", "version_command") if framework != "written" else ():
         need(setup, key, "setup.")
     for where, obj, key in (("setup.", setup, "install"), ("setup.", setup, "found"), ("", spec, "reader_context")):
         if key in obj and not is_text(obj[key]):
@@ -229,6 +247,10 @@ def check(spec, source: str | None = None, base: Path | None = None) -> tuple[li
             seen.add(lab_id)
         if not one_of(lab.get("type"), TYPES):
             errors.append(f"{where}type must be one of: {', '.join(TYPES)}")
+        elif lab["type"] != "capstone" and (lab["type"] in WRITTEN) != (framework == "written"):
+            allowed = [kind for kind in TYPES if kind == "capstone" or (kind in WRITTEN) == (framework == "written")]
+            errors.append(f"{where}type is '{lab['type']}', but with the framework '{framework}' it must be one of: "
+                          f"{', '.join(allowed)}")
         minutes = lab.get("minutes")
         if not is_minutes(minutes):
             errors.append(f"{where}minutes must be a whole number, 1 or more")
@@ -243,7 +265,7 @@ def check(spec, source: str | None = None, base: Path | None = None) -> tuple[li
         elif haystack is not None and flatten(evidence) not in haystack:
             errors.append(f"{where}evidence is not in the source: {evidence[:60]!r}")
         if approved:
-            check_build(lab, where, base, errors, warnings)
+            check_build(lab, where, base, framework, errors, warnings)
 
     check_modes(spec, [lab for lab in entries if isinstance(lab, dict)], errors, warnings)
     if total > MAX_TOTAL_MINUTES:
@@ -303,7 +325,8 @@ def check_concepts(capstone: dict, others: list[dict], errors: list[str]) -> Non
         errors.append(f"the capstone must use every concept that has a lab; its concepts leave out: {', '.join(missing)}")
 
 
-def check_build(lab: dict, where: str, base: Path | None, errors: list[str], warnings: list[str]) -> None:
+def check_build(lab: dict, where: str, base: Path | None, framework: str, errors: list[str],
+                warnings: list[str]) -> None:
     """The fields that only an approved lab needs: steps, files, the check, hints and the solution."""
     problems = len(errors)
     if not all(is_text(lab.get(key)) for key in ("id", "goal", "passes_when")):
@@ -316,10 +339,16 @@ def check_build(lab: dict, where: str, base: Path | None, errors: list[str], war
         items = lab.get(key)
         if isinstance(items, list) and len(items) > limit:
             warnings.append(f"{where}{key} has {len(items)} entries; keep {limit} or fewer")
-    check_command(lab, where, errors)
+    if framework == "plain":
+        check_command(lab, where, errors)
+    elif "check_command" in lab:
+        errors.append(f"{where}check_command: leave it out, " + (
+            "a written lab has nothing to run" if framework == "written" else f"the script sets it for {framework}"))
+    if ("self_check" in lab or (framework == "written" and not guided)) and not is_texts(lab.get("self_check")):
+        errors.append(f"{where}self_check must be a list of 1 or more texts")
     if guided:
         if "solution" in lab:
-            errors.append(f"{where}solution: a guided lab has no solution, because its code is ready")
+            errors.append(f"{where}solution: a guided lab has no solution, because everything in it is ready")
         check_guided(lab, where, base, errors, warnings, problems)
         return
     solution = lab.get("solution")
@@ -374,8 +403,8 @@ def check_files(lab: dict, where: str, base: Path | None, solution_names: list[s
 def check_guided(lab: dict, where: str, base: Path | None, errors: list[str], warnings: list[str],
                  problems: int) -> None:
     """The changes to try: each one replaces text that is in the file exactly once."""
-    changes = lab.get("experiments")
-    if not isinstance(changes, list) or not changes:
+    changes = lab.get("experiments") if lab["type"] == "guided-demo" else []
+    if lab["type"] == "guided-demo" and (not isinstance(changes, list) or not changes):
         errors.append(f"{where}experiments must be a list of 1 or more changes to try")
         changes = []
     if len(changes) > MAX_EXPERIMENTS:
@@ -407,7 +436,8 @@ def check_spoilers(lab: dict, where: str, start: Path, solved: Path, solution_na
     for name in lab["files"]:
         known.update(squash(line) for line in (read_text(start / name) or "").splitlines())
     fields = {"goal": lab["goal"], "passes_when": lab["passes_when"],
-              "steps": " ".join(lab["steps"]), "hints": " ".join(lab["hints"])}
+              "steps": " ".join(lab["steps"]), "hints": " ".join(lab["hints"]),
+              "self_check": " ".join(lab.get("self_check", []))}
     fields = {key: squash(text) for key, text in fields.items()}
     for name in solution_names:
         text = read_text(solved / name)
@@ -502,19 +532,19 @@ def run_command(lab: dict, base: Path) -> str:
 
 
 def lab_sheet(spec: dict, base: Path) -> str:
-    book, setup, labs = spec["book"], spec["setup"], spec["labs"]
-    install = f" Install it from {setup['install']}." if setup.get("install") else ""
+    book, labs, written = spec["book"], spec["labs"], framework_of(spec) == "written"
     out = [f"# Labs: {book['title']}, {book['chapter_title']}", "",
            "**Try each lab before you open the solutions.** Trying and failing first is how the idea stays.", "",
-           f"**Setup:** {setup['language']}. Check that it is installed with `{setup['version_command']}`.{install}", "",
+           f"**Setup:** {setup_text(spec)}", "",
            "| # | Lab | Type | Time |", "|---|---|---|---|"]
     for lab in labs:
         out.append(f"| {lab['id']} | {cell(lab['title'])} | `{lab['type']}` | {lab['minutes']} min |")
     out.append(f"\n**Total time:** {sum(lab['minutes'] for lab in labs)} minutes")
-    out.append("\n**To run a check,** open a terminal in the folder that holds this file. "
-               "Every command below starts from there.")
+    if not written:
+        out.append("\n**To run a check,** open a terminal in the folder that holds this file. "
+                   "Every command below starts from there.")
     for lab in labs:
-        out += lab_section(lab, base)
+        out += lab_section(lab, base, written)
     if spec.get("left_out"):
         out += ["## Concepts with no lab", ""]
         out += [f"- **{e['concept']}**: {e['reason']}" for e in spec["left_out"]]
@@ -524,7 +554,16 @@ def lab_sheet(spec: dict, base: Path) -> str:
     return "\n".join(out)
 
 
-def lab_section(lab: dict, base: Path) -> list[str]:
+def setup_text(spec: dict) -> str:
+    """The setup in one line, for the plan and for the lab sheet."""
+    setup = spec["setup"]
+    if framework_of(spec) == "written":
+        return "there is no code and nothing to install. Write your answers in the worksheets, with any text editor."
+    install = f" Install it from {setup['install']}." if setup.get("install") else ""
+    return f"{setup['language']}. Check that it is installed with `{setup['version_command']}`.{install}"
+
+
+def lab_section(lab: dict, base: Path, written: bool) -> list[str]:
     """One lab in the lab sheet."""
     out = ["", f"## {lab['id']}: {lab['title']}", "", f"**Concept:** {concept_of(lab)}  ",
            f"**Type:** `{lab['type']}`: {TYPES[lab['type']]}  ", f"**Time:** {lab['minutes']} minutes", ""]
@@ -534,10 +573,16 @@ def lab_section(lab: dict, base: Path) -> list[str]:
     out += [f"{n}. {step}" for n, step in enumerate(lab["steps"], 1)]
     out += ["", "**Files:**", ""]
     out += [f"- [{name}]({link(base, lab['id'], *Path(name).parts)})" for name in lab["files"]]
-    title = "Run it" if lab["type"] in GUIDED else "Run the check"
-    out += ["", f"**{title}:**", "", fenced(run_command(lab, base), "bash"), ""]
-    if lab["type"] in GUIDED:
+    out.append("")
+    if not written:
+        title = "Run it" if lab["type"] in GUIDED else "Run the check"
+        out += [f"**{title}:**", "", fenced(run_command(lab, base), "bash"), ""]
+    if lab["type"] == "guided-demo":
         out += changes_section(lab)
+    if lab.get("self_check"):
+        out += ["**Check your own answer:**", ""]
+        out += [f"- [ ] {question}" for question in lab["self_check"]]
+        out += ["", "Then compare it with the model answer in the solutions file. Yours can be different and still be good.", ""]
     out += [f"**It works when:** {lab['passes_when']}", ""]
     hints = lab.get("hints", [])
     for n, hint in enumerate(hints, 1):
@@ -573,7 +618,9 @@ def solutions_sheet(spec: dict, base: Path) -> str:
            "have tried or you are stuck.", ""]
     solved = [lab for lab in spec["labs"] if "solution" in lab]
     if len(solved) < len(spec["labs"]):
-        out += ["The guided labs have no solutions: their code is ready to run.", ""]
+        out += ["The guided labs have no solutions: everything in them is ready.", ""]
+    if framework_of(spec) == "written":
+        out += ["Each one is a model answer, not the only right answer.", ""]
     for lab in solved:
         out += [f"## {lab['id']}: {lab['title']}", "", lab["solution"]["explanation"].strip(), "",
                 f"Read again: {lab['look_up']}", ""]
@@ -726,12 +773,10 @@ def cmd_plan(args) -> int:
     spec = load(args.spec)
     book, setup = spec["book"], spec["setup"]
     lines = [f"# Lab plan: {book['title']}, {book['chapter_title']}", ""]
-    where = f"**Language and setup:** {setup['language']}. Check it with `{setup['version_command']}`."
-    if setup.get("install"):
-        where += f" Install it from {setup['install']}."
+    where = f"**Language and setup:** {setup_text(spec)}"
     if setup.get("found"):
         where += f" Found on this machine: {setup['found']}."
-    lines += [where, "", f"**Mode:** {MODES[spec.get('mode', 'exercise')]}", ""]
+    lines += [where, "", f"**Framework:** {FRAMEWORKS[framework_of(spec)]}", "", f"**Mode:** {MODES[spec.get('mode', 'exercise')]}", ""]
     lines += ["| # | Concept | Type | What you will do | How you will know it works | Time |",
               "|---|---|---|---|---|---|"]
     for lab in spec["labs"]:
@@ -766,6 +811,10 @@ def cmd_verify(args) -> int:
     spec = load(args.spec)
     require_approved(spec, "verify")
     base = lab_folder(args.spec)
+    if framework_of(spec) == "written":
+        print(f"not run: {', '.join(lab['id'] for lab in spec['labs'])}. Written labs have no code, so there is nothing "
+              "to run. Read each model answer against its self_check list yourself")
+        return 0
     failed = skipped = 0
     for lab in spec["labs"]:
         try:

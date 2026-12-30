@@ -693,6 +693,14 @@ class BadSpecTests(Workspace):
             del spec["labs"][0][key]
             self.assertIn(f"labs[0].{key}", self.errors(spec), key)
 
+    def test_fields_of_other_lab_types_do_not_crash(self):
+        spec = approved()
+        spec["labs"][0].update(experiments="x")
+        self.save(spec)
+        self.run_cli("render", self.spec_path)
+        spec["labs"][0].update(self_check=3)
+        self.assertIn("self_check", self.errors(spec))
+
     def test_a_check_command_with_an_unclosed_quote_is_an_error(self):
         spec = approved()
         self.save(spec)
