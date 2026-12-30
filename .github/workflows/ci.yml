@@ -54,6 +54,14 @@ jobs:
           export PATH="$dir:$PATH"
           docker compose version
           python -m unittest discover -s tests -p 'test_lab_frameworks.py' -k RealComposeTests -v
+      # Cleanup is done by Compose and Docker together, so run the Docker tests with the oldest Compose too.
+      # A plugin in the home folder comes before the one that the runner has.
+      - name: Run the Docker tests with Compose 2.30.0
+        run: |
+          mkdir -p ~/.docker/cli-plugins
+          cp "$RUNNER_TEMP/compose-2.30.0/docker-compose" ~/.docker/cli-plugins/docker-compose
+          test "$(docker compose version --short)" = 2.30.0
+          python -m unittest discover -s tests -p 'test_lab_frameworks.py' -k RealDockerTests -v
 
   validate:
     name: Validate plugin and marketplace

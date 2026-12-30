@@ -177,9 +177,10 @@ in `chapter-labs/.venv`. Claude never installs them for you.
 image, and nothing is downloaded before you approve it. Before you get a lab sheet, and before Claude tests a lab, the
 script reads the lab's settings. It refuses a lab that could reach folders outside the lab, take files or variables from
 your computer, reach your other volumes or networks, or open a port to the network. The commands on the lab sheet name
-the project and the Compose file, so that variables in your shell can't choose others. After each test it removes the
-containers, the volumes and the images that it built. Downloaded images stay on your computer. For your own copy of a
-lab, the lab sheet has the command that cleans up.
+the project, and the command that starts a lab also names the Compose file, so that variables in your shell can't choose
+others. After each test it removes the containers, the volumes and the images that it built, even if the lab changed its
+Compose file while it ran. Downloaded images stay on your computer. For your own copy of a lab, the lab sheet has the
+command that cleans up. It reads no file, so a lab can't change what it removes.
 
 You run the checks yourself: Claude never runs your code. For the ideas that have no lab (a judgement, a
 trade-off), make a quiz with `practice-chapter`.

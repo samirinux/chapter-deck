@@ -87,8 +87,13 @@ The text of `compose.yaml` has stricter rules, because some settings can't be se
 `render` and `verify` need Docker Compose 2.30 or newer to read the settings. Docker need not run for that: `render`
 then writes the lab sheet, and `verify` says that the labs were not tested.
 
-Each run is a project of its own, and `verify` always removes its containers, its volumes and the images it built.
-Downloaded images stay. The sheet gives the reader a `down -v` command to clean up their own copy.
+Each run is a project of its own, and `verify` always removes its containers, its volumes and the images it built. To
+do that, it reads a copy of the checked `compose.yaml`, saved above the lab folder, so what a container writes in the
+lab folder does not change what is removed. Downloaded images stay. On Linux, files that a container makes can belong
+to root: `verify` then can't delete its temporary copy, and prints where it is. The result still counts.
+
+The sheet gives the reader a `down -v` command to clean up their own copy. It has no `-f` and needs no folder, so
+Compose reads no file, and removes what belongs to the project.
 
 ## `written`
 
