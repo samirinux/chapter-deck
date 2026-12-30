@@ -90,6 +90,7 @@ it runs the starter alone. It never changes your folders.
   with a shell operator, a line break, an open quote or a variable in front.
 - (Approved) a change whose `from` is missing, is in the file more than once, or is the same as `to`.
 - (Approved) a notebook with saved outputs, or a Compose file that breaks a rule in [frameworks.md](frameworks.md).
+- (Approved) in a Docker lab, a link or a `.env` file.
 - (Approved) a solution file that is the same as its starter file.
 - (Approved) **a spoiler:** a line of a solution that is not in the starter, and appears in `goal`,
   `passes_when`, `steps`, `hints` or `self_check`. Lines under 12 characters are ignored, except in a `prediction.txt` of a

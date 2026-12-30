@@ -2,11 +2,12 @@
 
 Most tests put only small fake programs on PATH, so they run on every machine and in a second. The classes whose
 names start with Real use the real tools, and are skipped where a tool is missing. CI prints each tool's version
-first, so that a skip can't go unseen there.
+first, so that a skip can't go unseen there. RealComposeTests needs Docker Compose only: Docker need not run.
 """
 
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -22,6 +23,7 @@ from test_labs import SKILL, Workspace, labs, plan, plan_lab  # noqa: E402
 
 SCRIPT = SKILL / "scripts/labs.py"
 IMAGE = "busybox:1.37"
+VERSION = "Docker Compose version v5.1.3"
 
 # python3 without pytest: every other command goes to the real Python.
 FAKE_PYTHON = """
@@ -59,8 +61,9 @@ if "--inplace" in sys.argv:
     json.dump(book, open(path, "w"))
 """
 BROKEN = "import sys\nsys.exit('ModuleNotFoundError: broken install')\n"
-# `docker`: writes down each command. `config` prints the settings in docker.json. `up` prints out.txt and ends with
-# the exit code in exit.txt, as if the lab's `check` container had run.
+# `docker`: writes down each command, and the Compose file that `config` read. `config` prints settings from docker.json:
+# "written" with --no-interpolate, "config" without. A file with "# UNSAFE" in it makes `check` privileged. `up` prints
+# out.txt and ends with the exit code in exit.txt, as if the lab's `check` container had run.
 FAKE_DOCKER = """
 import json, os, sys, time
 from pathlib import Path
@@ -69,10 +72,16 @@ settings = json.loads((here / "docker.json").read_text())
 args = sys.argv[1:]
 project = args[args.index("-p") + 1] if "-p" in args else None
 sub = next((a for a in args if a in ("info", "version", "config", "pull", "build", "up", "down")), None)
+seen = Path("compose.yaml").read_text() if sub == "config" else ""
 with open(here / "docker.log", "a") as log:
-    log.write(json.dumps({"sub": sub, "project": project, "args": args, "env": sorted(os.environ)}) + "\\n")
+    log.write(json.dumps({"sub": sub, "project": project, "args": args, "env": sorted(os.environ), "file": seen}) + "\\n")
+if sub == "version" and sub not in settings["codes"]:
+    print(settings["version"])
 if sub == "config":
-    print(json.dumps(settings["config"]).replace("PROJECT", project).replace("LABDIR", os.getcwd()))
+    shown = settings["written" if "--no-interpolate" in args else "config"]
+    if "# UNSAFE" in seen:
+        shown["services"]["check"]["privileged"] = True
+    print(json.dumps(shown).replace("PROJECT", project).replace("LABDIR", os.getcwd()))
 if sub in settings["sleep"]:
     time.sleep(30)
 if sub == "up" and "up" not in settings["codes"]:
@@ -140,7 +149,8 @@ class ToolsTests(FakeTools):
 
     def fake_docker(self, **codes):
         self.program(self.bin / "docker", FAKE_DOCKER)
-        (self.bin / "docker.json").write_text(json.dumps({"config": {}, "codes": codes, "sleep": []}), "utf-8")
+        settings = {"config": {}, "written": {}, "version": VERSION, "codes": codes, "sleep": []}
+        (self.bin / "docker.json").write_text(json.dumps(settings), "utf-8")
 
     def test_missing_tools_come_with_the_command_that_installs_them(self):
         lines, out = self.tools()
@@ -352,8 +362,9 @@ class DockerTests(FakeTools):
         self.docker()
         self.build()
 
-    def docker(self, printed=None, sleep=(), **codes):
-        settings = {"config": printed or compose_settings(), "codes": codes, "sleep": list(sleep)}
+    def docker(self, printed=None, sleep=(), written=None, says=VERSION, **codes):
+        settings = {"config": printed or compose_settings(), "written": written or printed or compose_settings(),
+                    "version": says, "codes": codes, "sleep": list(sleep)}
         (self.bin / "docker.json").write_text(json.dumps(settings), "utf-8")
         (self.bin / "docker.log").write_text("", "utf-8")
 
@@ -394,7 +405,7 @@ class DockerTests(FakeTools):
             self.build({"compose.yaml": COMPOSE + line})
             self.assertIn("compose.yaml", self.errors(self.good), line)
         self.build({"compose.yaml": COMPOSE + "    # no env_file: here\n"})
-        self.assertEqual(self.errors(self.good), "")
+        self.assertIn("env_file", self.errors(self.good))  # also in a comment: only Docker can tell what is one
 
     def test_an_override_file_is_refused(self):
         for name in ("compose.override.yaml", "docker-compose.override.yml"):
@@ -411,12 +422,12 @@ class DockerTests(FakeTools):
 
     def test_a_good_lab_is_verified_and_cleaned_up(self):
         self.assertIn("ok: 1 lab verified", self.run_cli("verify", self.spec_path))
-        self.assertEqual(self.subs(), ["config", "pull", "up", "down"] * 2)
+        self.assertEqual(self.subs(), ["config", "config", "pull", "up", "down"] * 2)
         calls = self.calls()
-        projects = [{call["project"] for call in calls[start:start + 4]} for start in (0, 4)]
+        projects = [{call["project"] for call in calls[start:start + 5]} for start in (0, 5)]
         self.assertEqual([len(p) for p in projects], [1, 1])
         self.assertNotEqual(*projects)
-        up, down = calls[2]["args"], calls[3]["args"]
+        up, down = calls[3]["args"], calls[4]["args"]
         self.assertEqual(up[up.index("--exit-code-from") + 1], "check")
         self.assertIn("-v", down)
         self.assertIn("--rmi", down)
@@ -516,6 +527,11 @@ class DockerTests(FakeTools):
         self.assertIn("config went wrong", self.run_cli("verify", self.spec_path, code=1))
         self.assertNotIn("up", self.subs())
 
+    def test_final_settings_that_cannot_be_read_are_refused(self):
+        self.docker("not settings", written=compose_settings())  # the file as written is fine
+        self.assertIn("printed no services", self.run_cli("verify", self.spec_path, code=1))
+        self.assertEqual(self.subs(), ["config", "config"])  # as written, then final: nothing is started
+
     # ----- images that the lab builds
 
     def built(self, text, **build):
@@ -529,7 +545,7 @@ class DockerTests(FakeTools):
         self.docker(self.built(f"# comment\nFROM --platform=linux/amd64 {IMAGE} AS base\nFROM base\nRUN echo \\\n  hi\n"
                                "FROM scratch\nCOPY --from=base /a /a\nCOPY --from=0 /b /b\n"))
         self.run_cli("verify", self.spec_path)
-        self.assertEqual(self.subs()[:4], ["config", "build", "up", "down"])
+        self.assertEqual(self.subs()[:5], ["config", "config", "build", "up", "down"])
 
     def test_other_images_in_a_dockerfile_are_refused(self):
         for text in ("FROM evil/image\n", f"FROM {IMAGE}\nCOPY --from=evil/image /a /a\n",
@@ -550,7 +566,7 @@ class DockerTests(FakeTools):
             self.assertIn(next(iter(over)), self.refused(self.built(f"FROM {IMAGE}\n", **over)), over)
 
     def test_settings_that_are_not_json_are_refused(self):
-        self.program(self.bin / "docker", FAKE_DOCKER.replace("print(json.dumps(settings", "print('{oops') if 1 else print(json.dumps(settings"))
+        self.program(self.bin / "docker", FAKE_DOCKER.replace("print(json.dumps(shown", "print('{oops') if 1 else print(json.dumps(shown"))
         self.assertIn("printed no services", self.run_cli("verify", self.spec_path, code=1))
         self.assertNotIn("up", self.subs())
 
@@ -579,7 +595,7 @@ class DockerTests(FakeTools):
     def test_a_download_that_fails_is_reported_and_cleaned_up(self):
         self.docker(pull=1)
         self.assertIn("pull went wrong", self.run_cli("verify", self.spec_path, code=1))
-        self.assertEqual(self.subs(), ["config", "pull", "down"])  # one try, not one more for the starter
+        self.assertEqual(self.subs(), ["config", "config", "pull", "down"])  # one try, not one more for the starter
 
     def test_a_cleanup_that_fails_is_reported_with_the_command_to_run(self):
         self.docker(down=1)
@@ -597,8 +613,192 @@ class DockerTests(FakeTools):
             verify.send_signal(stop)
             out, _ = verify.communicate(timeout=20)
             self.assertEqual(verify.returncode, code, out)
-            self.assertEqual(self.subs(), ["config", "pull", "up", "down"])
+            self.assertEqual(self.subs(), ["config", "config", "pull", "up", "down"])
             self.assertNotIn("Traceback", out)
+
+    # ----- what the reader runs is what was checked
+
+    def assert_nothing_written(self):
+        self.assertEqual([p.name for p in self.dir.glob("*.md")], [])
+        self.assertEqual([p.name for p in self.base.glob("lab-*")], [])
+
+    def refused_as_written(self, **service):
+        """Only the file as written shows this setting: the final settings look safe."""
+        self.docker(written=compose_settings(**service))
+        out = self.run_cli("verify", self.spec_path, code=1)
+        self.assertEqual(set(self.subs()), {"config"}, out)
+        return out
+
+    def assert_text_refused(self, line, why):
+        self.build({"compose.yaml": COMPOSE + line})
+        self.assertIn(why, self.errors(self.good), line)
+
+    def test_a_dot_env_file_is_refused(self):
+        for folder, name in (("starters", ".env"), ("solutions", ".env"), ("starters", ".ENV")):
+            path = self.base / folder / "lab-01" / name
+            path.write_text("COMPOSE_FILE=extra.yaml\n", "utf-8")
+            self.assertIn(name, self.errors(self.good), (folder, name))
+            path.unlink()
+
+    def test_links_are_refused(self):
+        outside = self.dir / "outside"
+        outside.mkdir()
+        (outside / "secret.txt").write_text("secret", "utf-8")
+        for folder in ("starters", "solutions"):
+            for name, target in (("key", outside / "secret.txt"), ("data", outside)):
+                link = self.base / folder / "lab-01" / name
+                link.symlink_to(target)
+                self.assertIn("is a link", self.errors(self.good), (folder, name))
+                self.run_cli("render", self.spec_path, code=1)
+                self.assert_nothing_written()
+                link.unlink()
+        for part in ("starters/lab-01", "starters", "solutions"):  # also a folder of the labs that is a link
+            here, there = self.base / part, self.dir / "moved"
+            here.rename(there)
+            here.symlink_to(there)
+            self.assertIn("is a link", self.errors(self.good), part)
+            here.unlink()
+            there.rename(here)
+        self.assertEqual(self.errors(self.good), "")
+
+    def test_variables_are_refused(self):
+        for line in ("    volumes: ['./${SHELL:+../../..}:/host']\n", "    command: echo $HOME\n",
+                     "    environment: {DB: '${DATABASE_URL:-postgres://db/lab}'}\n", "    command: echo $$$HOME\n",
+                     "# costs $5\n"):
+            self.assert_text_refused(line, "$")
+        self.build({"compose.yaml": COMPOSE + "    command: echo $$HOME $$$$\n"})
+        self.assertEqual(self.errors(self.good), "")
+
+    def test_a_variable_in_the_settings_is_refused(self):
+        self.assertIn("$", self.refused_as_written(command=["echo", "$HOME"]))
+        self.assertIn("$", self.refused_as_written(labels={"$KEY": "x"}))
+        self.docker(compose_settings(command=["echo", "$$HOME"]))
+        self.run_cli("verify", self.spec_path)
+
+    def test_a_name_without_a_value_is_refused(self):
+        for over in ({"environment": ["MY_API_KEY"]}, {"environment": {"MY_API_KEY": None}},
+                     {"build": {"context": "LABDIR", "args": ["MY_API_KEY"]}},
+                     {"build": {"context": "LABDIR", "args": {"MY_API_KEY": None}}}):
+            self.assertIn("MY_API_KEY", self.refused_as_written(**over), over)
+
+    def test_names_with_a_value_are_allowed(self):
+        self.docker(written=compose_settings(environment=["A=1", "B="]))
+        self.run_cli("verify", self.spec_path)
+        self.assertEqual(self.subs().count("config"), 4)
+        self.docker(written=compose_settings(environment={"C": "", "D": 0, "E": False}))
+        self.run_cli("verify", self.spec_path)
+        self.assertEqual(self.subs().count("config"), 4)
+
+    def test_settings_that_only_the_file_as_written_shows_are_refused(self):
+        for key, value in (("env_file", [{"path": "/etc/passwd"}]), ("label_file", ["/etc/passwd"]),
+                           ("profiles", ["extra"])):
+            self.assertIn(f"'{key}'", self.refused_as_written(**{key: value}), key)
+
+    def test_spellings_that_hide_a_setting_are_refused(self):
+        for line, why in (('  b: {labels: {a: " #"}, env_file: /etc/passwd}\n', "env_file"),
+                          ("    ? env_file\n    : /etc/passwd\n", "env_file"),
+                          ('    "env\\x5ffile": /etc/passwd\n', "backslash"),
+                          ("    label_file: /etc/passwd\n", "label_file"),
+                          ("    ? extends\n    : {file: ../x.yaml, service: a}\n", "extends"),
+                          ("? include\n: [../x.yaml]\n", "include"),
+                          ("    # include the data\n", "include")):
+            self.assert_text_refused(line, why)
+
+    def test_yaml_tags_are_refused(self):
+        for line in ("    ? !!binary ZXh0ZW5kcw==\n    : {file: ../x.yaml, service: a}\n",
+                     "    ? !<tag:yaml.org,2002:binary> ZXh0ZW5kcw==\n    : {}\n", "    x: {a: 1,!!binary ZXh0: 2}\n",
+                     "    x: {?!!binary ZXh0: 2}\n", "    x: {a:!!binary ZXh0}\n", "    x: [!!binary ZXh0]\n",
+                     "    x: &a !reset []\n", "    x:\n      !override []\n"):
+            self.assert_text_refused(line, "YAML tag")
+        allowed = '    command: ["sh", "-c", "! nc -z db 1 && test 1 != 2"]\n    working_dir: /a!b\n'
+        self.build({"compose.yaml": COMPOSE + allowed})
+        self.assertEqual(self.errors(self.good), "")
+
+    def test_a_second_yaml_document_is_refused(self):
+        """Its `name:` would be the project of a command that the reader types by hand."""
+        for line in ("---\n{name: myapp}\n", "--- {name: myapp}\n", "---\n? name\n: myapp\n", "...\n"):
+            self.assert_text_refused(line, "one YAML document")
+        self.build({"compose.yaml": "---\n" + COMPOSE})
+        self.assertIn("one YAML document", self.errors(self.good))
+        self.build({"compose.yaml": COMPOSE + "    command: echo --- done ...\n"})
+        self.assertEqual(self.errors(self.good), "")
+
+    def test_a_compose_file_must_be_plain_utf_8(self):
+        path = self.base / "starters/lab-01/compose.yaml"
+        for data in (COMPOSE.encode("utf-16"), b"\xef\xbb\xbf" + COMPOSE.encode(), COMPOSE.encode() + b"# caf\xe9\n"):
+            path.write_bytes(data)
+            self.assertIn("UTF-8", self.errors(self.good), data[:4])
+
+    def test_the_settings_are_read_from_the_file_as_the_reader_gets_it(self):
+        self.run_cli("verify", self.spec_path)
+        configs = [call for call in self.calls() if call["sub"] == "config"]
+        self.assertEqual([("--no-interpolate" in c["args"], "--no-normalize" in c["args"]) for c in configs],
+                         [(True, True), (False, False)] * 2)
+        for call in configs:
+            self.assertEqual(call["file"], "name: b-ch01-lab-01\n" + COMPOSE)
+
+    # ----- no check, no command
+
+    def test_unsafe_settings_are_refused_when_docker_is_not_running(self):
+        self.docker(compose_settings(privileged=True), info=1)
+        for command in ("verify", "render"):
+            self.assertIn("privileged", self.run_cli(command, self.spec_path, code=1))
+        self.assert_nothing_written()
+        self.assertEqual(set(self.subs()), {"config"})
+
+    def test_a_safe_lab_is_written_but_not_tested_when_docker_is_not_running(self):
+        self.docker(info=1)
+        out = self.run_cli("verify", self.spec_path, code=3)
+        self.assertIn("isn't running", out)
+        self.assertIn("not tested", out)
+        self.assertEqual(self.subs(), ["config"] * 4)  # the starter and the solution: as written, then final
+        self.run_cli("render", self.spec_path)
+        self.assertTrue((self.dir / "b-ch01.lab.md").is_file())
+
+    def test_render_writes_nothing_without_docker(self):
+        (self.bin / "docker").unlink()
+        out = self.run_cli("render", self.spec_path, code=3)
+        self.assertIn("https://docs.docker.com/", out)
+        self.assert_nothing_written()
+
+    def test_render_writes_nothing_if_docker_cannot_read_the_settings(self):
+        self.docker(config=1)
+        self.assertIn("config went wrong", self.run_cli("render", self.spec_path, code=1))
+        self.assert_nothing_written()
+
+    def test_a_compose_older_than_2_30_is_not_ready(self):
+        for says in ("Docker Compose version v2.29.7", "Docker Compose version 1.29.2", "no version here"):
+            self.docker(says=says)
+            self.assertIn("2.30", self.run_cli("verify", self.spec_path, code=3), says)
+            self.assertIn("2.30", self.run_cli("render", self.spec_path, code=3), says)
+            self.assertIn("docker: not ready", self.run_cli("tools", "--folder", self.dir))
+            self.assertEqual(self.calls(), [])
+        self.assert_nothing_written()
+        self.docker(says="Docker Compose version 2.30.0-desktop.1")
+        self.run_cli("verify", self.spec_path)
+
+    def test_render_writes_nothing_if_only_the_solution_is_unsafe(self):
+        self.good = self.spec(self.lab(["compose.yaml", "exit.txt"], ["compose.yaml", "exit.txt"]),
+                              setup={"images": [IMAGE]})
+        self.save(self.good, {"compose.yaml": COMPOSE, "exit.txt": "1"},
+                  {"compose.yaml": COMPOSE + "# UNSAFE\n", "exit.txt": "0"})
+        out = self.run_cli("render", self.spec_path, code=1)
+        self.assertIn("with the solution", out)
+        self.assertIn("privileged", out)
+        self.assert_nothing_written()
+
+    def test_each_change_of_a_guided_lab_is_checked(self):
+        entry = plan_lab(1, type="guided-demo", steps=["Read it."], files=["compose.yaml", "out.txt", "exit.txt"],
+                         experiments=[{"file": "out.txt", "from": "one", "to": "two", "see": "two", "why": "W"},
+                                      {"file": "compose.yaml", "from": "# SAFE", "to": "# UNSAFE", "see": "x", "why": "W"}])
+        self.save(self.spec(entry, mode="guided", setup={"images": [IMAGE]}),
+                  {"compose.yaml": COMPOSE + "# SAFE\n", "out.txt": "one", "exit.txt": "0"}, {})
+        out = self.run_cli("render", self.spec_path, code=1)
+        self.assertIn("change 2", out)
+        self.assertNotIn("change 1", out)
+        self.assert_nothing_written()
+        self.docker(info=1)
+        self.assertIn("change 2", self.run_cli("verify", self.spec_path, code=1))
 
     # ----- the reader's copy, and Docker that isn't there
 
@@ -609,8 +809,9 @@ class DockerTests(FakeTools):
         self.assertTrue(mine.endswith(COMPOSE))
         self.assertEqual((self.base / "starters/lab-01/compose.yaml").read_text("utf-8"), COMPOSE)
         self.assertNotIn("kept", self.run_cli("render", self.spec_path))
-        self.assertIn("docker compose up --build --exit-code-from check", sheet)
-        self.assertIn("(cd b-ch01/lab-01 && docker compose down -v)", sheet)
+        run = "docker compose -p b-ch01-lab-01 -f compose.yaml"  # no file or variable of the reader can change these
+        self.assertIn(f"(cd b-ch01/lab-01 && {run} up --build --exit-code-from check)", sheet)
+        self.assertIn(f"(cd b-ch01/lab-01 && {run} down -v)", sheet)
         self.assertIn(IMAGE, sheet)
 
     def test_a_book_name_that_docker_does_not_allow_is_changed(self):
@@ -624,7 +825,7 @@ class DockerTests(FakeTools):
     def test_docker_that_is_missing_or_not_running_skips_the_labs(self):
         self.docker(info=1)
         self.assertIn("isn't running", self.run_cli("verify", self.spec_path, code=3))
-        self.assertEqual(self.calls(), [])
+        self.assertEqual(set(self.subs()), {"config"})  # the settings are read, and nothing is started
         (self.bin / "docker").unlink()
         self.assertIn("https://docs.docker.com/", self.run_cli("verify", self.spec_path, code=3))
 
@@ -670,6 +871,96 @@ class RealJupyterTests(Workspace):
             {"file": "demo.ipynb", "from": "n = 2", "to": "n = 3", "see": "result 30", "why": "W"}])
         self.save(self.spec(lab, mode="guided"), {"demo.ipynb": notebook("n = 2\n", "print('result', n * 10)\n")}, {})
         self.assertIn("ok: 1 lab verified", self.run_cli("verify", self.spec_path))
+
+
+def compose_is_new_enough():
+    try:
+        said = subprocess.run(["docker", "compose", "version", "--short"], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    found = re.match(r"v?(\d+)\.(\d+)", said.stdout.strip())
+    return said.returncode == 0 and bool(found) and (int(found[1]), int(found[2])) >= (2, 30)
+
+
+@unittest.skipIf(os.name == "nt", "the sheet's commands need a POSIX shell")
+@unittest.skipUnless(compose_is_new_enough(), "needs Docker Compose 2.30 or newer")
+class RealComposeTests(Workspace):
+    """What Docker Compose itself reads in a lab. These tests only `render`, which starts nothing."""
+
+    BASE = f"services:\n  check:\n    image: {IMAGE}\n"
+    GOOD = BASE + """    command: ["sh", "-c", "echo $$HOME && sh /lab/check.sh"]
+    environment: {GREETING: hello, EMPTY: ""}
+    volumes: ["./:/lab", "data:/data"]
+volumes:
+  data:
+"""
+
+    def build(self, compose, images=(IMAGE,)):
+        lab = plan_lab(1, steps=["S"], files=["compose.yaml", "check.sh"], hints=["H"],
+                       solution={"explanation": "E", "files": ["check.sh"]})
+        setup = {**plan()["setup"], "framework": "docker", "images": list(images)}
+        other = f"services:\n  a:\n    image: {IMAGE}\n    privileged: true\n"  # what extends and include could read
+        self.save(plan(status="approved", setup=setup, labs=[lab]),
+                  {"compose.yaml": compose, "check.sh": "exit 1\n", "other.yaml": other}, {"check.sh": "echo done\n"})
+
+    def refused(self, compose):
+        self.build(compose)
+        out = self.run_cli("render", self.spec_path, code=1)
+        self.assertFalse((self.base / "lab-01").exists(), out)
+        self.assertFalse((self.dir / "b-ch01.lab.md").exists(), out)
+        return out
+
+    def test_each_spelling_of_extends_and_include_is_refused(self):
+        ref = "{file: other.yaml, service: a}"
+        coded = "ZXh0ZW5kcw=="  # "extends"
+        for key in (f"    extends: {ref}\n", f'    "extends": {ref}\n', f"    'extends' : {ref}\n",
+                    f"    ? extends\n    : {ref}\n", f'    "ext\\x65nds": {ref}\n', f'    "ext\\u0065nds": {ref}\n',
+                    f'    "ex\\\n      tends": {ref}\n', f"    ? !!binary {coded}\n    : {ref}\n",
+                    f"    ? !<tag:yaml.org,2002:binary> {coded}\n    : {ref}\n", f"    ! extends: {ref}\n",
+                    f"    !!str extends: {ref}\n", f"    <<: {{extends: {ref}}}\n",
+                    "include: [other.yaml]\n", '"include": [other.yaml]\n', "? include\n: [other.yaml]\n",
+                    '"incl\\x75de": [other.yaml]\n', "? !!binary aW5jbHVkZQ==\n: [other.yaml]\n",
+                    "---\ninclude: [other.yaml]\n"):
+            self.refused(self.BASE + key)
+
+    def test_the_settings_alone_refuse_what_reads_the_host(self):
+        extra = f"  extra:\n    image: {IMAGE}\n    privileged: true\n    profiles: [x]\n"
+        built = "services:\n  check:\n    build:\n      context: .\n      args: [MY_API_KEY]\n"
+        with unittest.mock.patch.object(labs, "compose_text_problems", lambda path: []):
+            for compose, why in ((self.BASE + "    env_file: /etc/hosts\n", "env_file"),
+                                 (self.BASE + "    label_file: /etc/hosts\n", "label_file"),
+                                 (self.BASE + extra, "profiles"),
+                                 (self.BASE + "    environment: [MY_API_KEY]\n", "MY_API_KEY"),
+                                 (self.BASE + "    environment: {MY_API_KEY: }\n", "MY_API_KEY"),
+                                 (built, "MY_API_KEY")):
+                self.assertIn(why, self.refused(compose), compose)
+
+    def test_a_file_that_breaks_with_the_project_name_is_refused(self):
+        self.assertIn("can't read", self.refused('{"services": {"check": {"image": "%s"}}}\n' % IMAGE))
+
+    def test_the_sheets_command_reads_the_same_settings_in_every_shell(self):
+        self.build(self.GOOD)
+        self.run_cli("render", self.spec_path)
+        sheet = (self.dir / "b-ch01.lab.md").read_text("utf-8")
+        command = next(line for line in sheet.splitlines() if " up --build" in line)
+        command = command.replace("up --build --exit-code-from check", "config")
+        mine = self.base / "lab-01"
+        (mine / "extra.yaml").write_text("services:\n  check:\n    privileged: true\n", "utf-8")
+        (mine / "other.env").write_text("GREETING=changed\n", "utf-8")
+        clean = {key: os.environ[key] for key in ("PATH", "HOME") if key in os.environ}
+        full = {**clean, "COMPOSE_FILE": "extra.yaml", "COMPOSE_PROJECT_NAME": "myapp", "COMPOSE_PROFILES": "x",
+                "COMPOSE_ENV_FILES": "other.env", "COMPOSE_PATH_SEPARATOR": ";", "GREETING": "secret",
+                "EMPTY": "secret", "MY_API_KEY": "secret", "DATABASE_URL": "postgres://real/db"}
+        shown = [subprocess.run(command, shell=True, cwd=self.dir, env=env, capture_output=True, text=True, timeout=60)
+                 for env in (clean, full)]
+        self.assertEqual([done.returncode for done in shown], [0, 0], [done.stderr for done in shown])
+        self.assertEqual(shown[0].stdout, shown[1].stdout)
+        self.assertIn("name: b-ch01-lab-01_data", shown[0].stdout)
+
+    def test_the_example_in_the_reference_is_accepted(self):
+        example = re.search(r"```yaml\n(.*?)```", (SKILL / "references/frameworks.md").read_text("utf-8"), re.S)[1]
+        self.build(example, images=("python:3.13-slim", "postgres:17"))
+        self.run_cli("render", self.spec_path)
 
 
 @unittest.skipUnless(shutil.which("docker") and works("docker", "info"), "needs Docker, running")

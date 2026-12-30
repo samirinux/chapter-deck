@@ -10,6 +10,7 @@ Python 3.11+, standard library only.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -64,13 +65,18 @@ INSTALL = {name: f"python3 -m venv .venv && .venv/bin/python -m pip install {pac
 # the settings of any project that the labs are inside.
 PYTEST_SETTINGS = ("pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "pyproject.toml", "tox.ini", "setup.cfg")
 DOCKER_INSTALL = "https://docs.docker.com/get-started/get-docker/"
+COMPOSE_NEEDED = (2, 30)  # an older Compose can leave settings out of `config --no-interpolate --no-normalize`
 TOOL_TIMEOUT = 120
 DOWNLOAD_TIMEOUT = 900  # seconds to download or build the images of one lab
 CLEANUP_TIMEOUT = 120
 COMPOSE = "compose.yaml"
 CHECK_SERVICE = "check"  # the service whose exit code is the result of the lab
-# Compose reads these before `docker compose config` prints the settings, so the settings don't show them.
-HIDDEN_SETTINGS = re.compile(r"\b(env_file|extends|include)\b[\"']?\s*:")
+# The settings that read other files. Compose reads those of `extends` and `include` before `docker compose config`
+# prints the settings, so the settings don't show them.
+READS_FILES = re.compile(r"\b(env_file|label_file|extends|include)\b")
+# A YAML tag can spell any word in code, such as `!!binary`. It starts where a value can start.
+YAML_TAG = re.compile(r"(?:^|[\s\[{,:?])!(?![\s=]|$)", re.M)
+DOCUMENT_MARKER = re.compile(r"(?:---|\.\.\.)(?:\s|$)")  # at the start of a line
 # What a lab may use. Everything else is refused, so a setting that nobody thought of can't reach the reader's machine.
 SERVICE_KEYS = frozenset("build cap_drop command cpus depends_on entrypoint environment expose healthcheck hostname image "
                          "init labels mem_limit networks platform ports read_only shm_size stdin_open stop_grace_period "
@@ -108,6 +114,10 @@ class NotInstalled(Exception):
 
 class NotReady(Exception):
     """The tool of a framework is missing, or it does not work. The text says why, and what to do."""
+
+
+class NotRunning(NotReady):
+    """Docker Compose is here, so it can read the settings of a lab, but Docker isn't running."""
 
 
 class Runner(NamedTuple):
@@ -476,6 +486,12 @@ def check_compose(lab: dict, where: str, base: Path | None, errors: list[str]) -
     if base is None:
         return
     for folder in (base / STARTERS / lab["id"], base / "solutions" / lab["id"]):
+        for path in (folder.parent, folder, *sorted(folder.rglob("*"))):
+            name = path.relative_to(base.parent).as_posix()
+            if path.is_symlink():
+                errors.append(f"{where}files: {name} is a link, and a lab can't have one: put the files themselves there")
+            elif path.name.lower() == ".env":  # also .ENV: it is the same file on macOS and Windows
+                errors.append(f"{where}files: remove {name}. Compose reads it, and it can change what runs")
         for path in sorted(folder.glob("*compose*")):
             if path.name != COMPOSE:
                 errors.append(f"{where}files: remove {path.name}. Compose could read it too; use only {COMPOSE}")
@@ -483,12 +499,28 @@ def check_compose(lab: dict, where: str, base: Path | None, errors: list[str]) -
 
 
 def compose_text_problems(path: Path) -> list[str]:
-    lines = [re.sub(r"(^|\s)#.*", "", line) for line in (read_text(path) or "").splitlines()]
-    problems = [f"{COMPOSE} uses {found[1]}, which reads other files: write the settings in {COMPOSE}"
-                for line in lines if (found := HIDDEN_SETTINGS.search(line))]
-    if any(re.match(r"[\"']?name[\"']?\s*:", line) for line in lines):
-        problems.append(f"{COMPOSE} must have no name of its own: the script gives each copy a project name")
-    return problems
+    """Why this Compose file must not reach Docker, from its text alone. The rules are strict on purpose: they need no
+    YAML parser, so they also refuse some harmless files."""
+    try:
+        text = path.read_bytes().decode("utf-8")
+    except FileNotFoundError:
+        return []
+    except (OSError, UnicodeDecodeError):
+        return [f"{COMPOSE} can't be read as UTF-8 text"]
+    lines = text.splitlines()
+    rules = (
+        ("\ufeff" in text or "\0" in text, "must be plain UTF-8 text, without a byte order mark"),
+        ("$" in text.replace("$$", ""), "has a $, which Compose fills from the reader's variables: write the value "
+                                        "itself, or $$ for a dollar sign"),
+        ("\\" in text, "has a backslash, which can spell a setting in code: move such a command to a script file"),
+        (YAML_TAG.search(text), "has a YAML tag (a ! before a word), which can spell a setting in code: leave it out"),
+        (any(map(DOCUMENT_MARKER.match, lines)), "must be one YAML document: remove the --- or ... line"),
+        (any(re.match(r"[\"']?name[\"']?\s*:", line) for line in lines),
+         "must have no name of its own: the script gives each copy a project name"),
+    )
+    problems = [f"{COMPOSE} {why}" for broken, why in rules if broken]
+    return problems + [f"{COMPOSE} has the word {word}, of a setting that reads other files: don't use it, also not in "
+                       "a comment" for word in dict.fromkeys(READS_FILES.findall(text))]
 
 
 def check_command(lab: dict, where: str, errors: list[str]) -> None:
@@ -655,14 +687,20 @@ def run_command(lab: dict, base: Path, command: str) -> str:
     return f"(cd {shlex.quote(base.name)}/{lab['id']} && {command})"
 
 
-def check_command_of(lab: dict, framework: str) -> str:
+def compose_command(base: Path, lab_id: str) -> str:
+    """`docker compose` as the reader runs it. With -p and -f, no file or variable of the reader's can choose another
+    project or Compose file."""
+    return f"docker compose -p {project_name(base, lab_id)} -f {COMPOSE}"
+
+
+def check_command_of(lab: dict, base: Path, framework: str) -> str:
     """The command that the reader runs. Only a plain lab brings its own."""
     if framework == "pytest":
         return "python3 -m pytest -q"
     if framework == "jupyter":
         return f"jupyter execute {shlex.quote(notebook_of(lab))}"
     if framework == "docker":
-        return f"docker compose up --build --exit-code-from {CHECK_SERVICE}"
+        return f"{compose_command(base, lab['id'])} up --build --exit-code-from {CHECK_SERVICE}"
     return lab["check_command"]
 
 
@@ -726,9 +764,9 @@ def run_section(lab: dict, base: Path, framework: str) -> list[str]:
             return [*out, "Run all its cells, from the first to the last.", ""]
         out += ["Save the notebook before you run the check.", ""]
     title = "Run it" if guided else "Run the check"
-    out += [f"**{title}:**", "", fenced(run_command(lab, base, check_command_of(lab, framework)), "bash"), ""]
+    out += [f"**{title}:**", "", fenced(run_command(lab, base, check_command_of(lab, base, framework)), "bash"), ""]
     if framework == "docker":
-        clean = fenced(run_command(lab, base, "docker compose down -v"), "bash")
+        clean = fenced(run_command(lab, base, f"{compose_command(base, lab['id'])} down -v"), "bash")
         out += ["**Clean up after each run.** This removes the containers and the data of this lab only:", "", clean, ""]
     return out
 
@@ -881,25 +919,32 @@ def tail(output: str, lines: int = 12) -> str:
     return "\n".join("      " + line for line in output.strip().splitlines()[-lines:]) or "      (no output)"
 
 
-def run_copy(lab: dict, base: Path, runner: Runner, solved: bool = False,
-             change: dict | None = None) -> tuple[int | None, str]:
-    """Run a lab in a temporary copy of its starter, with the solution files or one change on top."""
+@contextlib.contextmanager
+def lab_copy(lab: dict, base: Path, framework: str, solved: bool = False, change: dict | None = None):
+    """A temporary copy of a lab's starter, with the solution files or one change on top."""
     with tempfile.TemporaryDirectory(prefix="labs-verify-") as tmp:
-        work = Path(tmp) / lab["id"]
+        work = Path(tmp).resolve() / lab["id"]
         shutil.copytree(base / STARTERS / lab["id"], work)
         for name in lab["solution"]["files"] if solved else []:
             target = work / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(base / "solutions" / lab["id"] / name, target)
-        add_files(work, runner.framework)
+        add_files(work, framework)
         if change:
             make_change(work / change["file"], change)
+        yield work
+
+
+def run_copy(lab: dict, base: Path, runner: Runner, solved: bool = False,
+             change: dict | None = None) -> tuple[int | None, str]:
+    """Run a lab in a temporary copy of its starter, with the solution files or one change on top."""
+    with lab_copy(lab, base, runner.framework, solved, change) as work:
         if runner.framework == "pytest":
             return run_check([*runner.program, "-q"], work, runner.timeout)
         if runner.framework == "jupyter":
             return run_notebook(runner, work, notebook_of(lab))
         if runner.framework == "docker":
-            return run_containers(runner, work)
+            return run_containers(runner, work, project_name(base, lab["id"]))
         code, output = run_check(shlex.split(lab["check_command"]), work, runner.timeout)
         missing = re.search(r"No module named (pytest|jupyter)\b", output) if code else None
         if missing:
@@ -920,27 +965,69 @@ def run_notebook(runner: Runner, work: Path, name: str) -> tuple[int | None, str
     return code, "\n".join(shown)
 
 
-def run_containers(runner: Runner, work: Path) -> tuple[int | None, str]:
+def docker_compose(work: Path, project: str, *args: str, timeout: float) -> tuple[int | None, str]:
+    return run_check(["docker", "compose", "-p", project, "-f", COMPOSE, *args], work, timeout, docker_env())
+
+
+def read_config(work: Path, project: str, *flags: str):
+    """The settings that `docker compose config` prints, or None if they can't be read."""
+    code, output = docker_compose(work, project, "config", "--format", "json", *flags, timeout=TOOL_TIMEOUT)
+    if code != 0:
+        raise LabError(f"docker can't read {COMPOSE}:\n{tail(output)}")
+    try:
+        return json.loads(output[max(output.find("{"), 0):])  # a warning can come first
+    except ValueError:
+        return None
+
+
+def read_services(work: Path, name: str, project: str, images: frozenset[str]) -> dict:
+    """The services of the Compose file in `work`, if they may run. Raises LabError if not. Nothing is downloaded or
+    started, and no running Docker is needed. `name` is the project of the reader's copy."""
+    problems = compose_text_problems(work / COMPOSE)
+    if not problems:
+        (work / COMPOSE).write_bytes(starter_bytes(work, COMPOSE, "docker", name))  # read it as the reader gets it
+        problems = unsafe_as_written(read_config(work, project, "--no-interpolate", "--no-normalize"))
+    if not problems:
+        settings = read_config(work, project)
+        problems = unsafe_settings(settings, project, work, images)
+    if problems:
+        raise LabError(f"{COMPOSE} is refused, and nothing was started:\n" + "\n".join(f"      {p}" for p in problems))
+    return settings["services"]
+
+
+def plan_images(spec: dict) -> frozenset[str]:
+    return frozenset(map(image_name, spec["setup"].get("images") or []))
+
+
+def check_settings(spec: dict, base: Path) -> None:
+    """Read the settings of everything that the reader could run: each starter, solution and change of a Compose lab.
+    Nothing is started. Raises LabError with every refusal."""
+    refused = []
+    for lab in spec["labs"]:
+        if lab["type"] in GUIDED:
+            forms = [("before any change", {}),
+                     *((f"change {n}", {"change": change}) for n, change in enumerate(lab["experiments"], 1))]
+        else:
+            forms = [("with the starter", {}), ("with the solution", {"solved": True})]
+        for label, how in forms:
+            with lab_copy(lab, base, "docker", **how) as work:
+                try:
+                    read_services(work, project_name(base, lab["id"]), f"labs-verify-{secrets.token_hex(6)}",
+                                  plan_images(spec))
+                except LabError as e:
+                    refused.append(f"{lab['id']} ({lab['title']}), {label}: {e}")
+    if refused:
+        raise LabError("\n".join(refused))
+
+
+def run_containers(runner: Runner, work: Path, name: str) -> tuple[int | None, str]:
     """Run a Compose lab in a project of its own, and always remove it again. Raises LabError if it is not safe."""
     project, work = f"labs-verify-{secrets.token_hex(6)}", work.resolve()
 
     def compose(*args: str, timeout: float) -> tuple[int | None, str]:
-        return run_check(["docker", "compose", "-p", project, "-f", COMPOSE, *args], work, timeout, docker_env())
+        return docker_compose(work, project, *args, timeout=timeout)
 
-    problems = compose_text_problems(work / COMPOSE)
-    services = {}
-    if not problems:
-        code, output = compose("config", "--format", "json", timeout=TOOL_TIMEOUT)
-        if code != 0:
-            raise LabError(f"docker can't read {COMPOSE}:\n{tail(output)}")
-        try:
-            settings = json.loads(output[max(output.find("{"), 0):])  # a warning can come first
-        except ValueError:
-            settings = None
-        problems = unsafe_settings(settings, project, work, runner.images)
-        services = settings["services"] if not problems else {}
-    if problems:
-        raise LabError(f"{COMPOSE} is refused, and nothing was started:\n" + "\n".join(f"      {p}" for p in problems))
+    services = read_services(work, name, project, runner.images)
     downloads = [["build"]] if any(service.get("build") for service in services.values()) else []
     if any(service.get("image") for service in services.values()):
         downloads.insert(0, ["pull", "--ignore-buildable", "--policy", "missing"])
@@ -969,28 +1056,86 @@ def docker_env() -> dict[str, str]:
 
 # ---------- what a Compose lab may do ----------
 
-def unsafe_settings(settings, project: str, work: Path, images: frozenset[str]) -> list[str]:
-    """Why these settings (the JSON of `docker compose config`) must not run. Empty if they are safe."""
+def services_of(settings) -> dict | None:
     services = settings.get("services") if isinstance(settings, dict) else None
-    if not isinstance(services, dict) or not all(isinstance(service, dict) for service in services.values()):
-        return [f"docker printed no services for {COMPOSE}"]
+    return services if isinstance(services, dict) and all(isinstance(s, dict) for s in services.values()) else None
+
+
+def not_the_labs_own(kind: str, key: str) -> str:
+    return f"{kind} '{key}' must belong to the lab only: no name, driver, options or 'external'"
+
+
+def unknown_settings(settings: dict, services: dict) -> list[str]:
+    """The settings that are not on the allow-lists."""
     problems = [f"'{key}' is not allowed in a lab" for key, value in settings.items()
                 if value and key not in ("name", "services", "volumes", "networks") and not key.startswith("x-")]
-    if CHECK_SERVICE not in services:
-        problems.append(f"it needs a service named '{CHECK_SERVICE}', whose exit code is the result")
-    for kind, allowed, drivers in (("volume", VOLUME_KEYS, ("local",)), ("network", NETWORK_KEYS, ("bridge",))):
-        for key, value in (settings.get(f"{kind}s") or {}).items():
-            value = value or {}
-            extra = [name for name in value if value[name] and name not in allowed]
-            if extra or value.get("name", f"{project}_{key}") != f"{project}_{key}" or value.get("driver", drivers[0]) not in drivers:
-                problems.append(f"{kind} '{key}' must belong to the lab only: no name, driver, options or 'external'")
+    for kind, allowed in (("volume", VOLUME_KEYS), ("network", NETWORK_KEYS)):
+        problems += [not_the_labs_own(kind, key) for key, value in (settings.get(f"{kind}s") or {}).items()
+                     if any(value[name] and name not in allowed for name in value or {})]
     for name, service in services.items():
-        problems += [f"service '{name}': {problem}" for problem in unsafe_service(service, work, images)]
+        problems += [f"service '{name}': '{key}' is not allowed in a lab"
+                     for key, value in service.items() if value and key not in SERVICE_KEYS]
+        build = service.get("build")
+        if isinstance(build, dict):
+            problems += [f"service '{name}': build: '{key}' is not allowed in a lab"
+                         for key, value in build.items() if value and key not in BUILD_KEYS]
     return problems
 
 
+def has_variable(value) -> bool:
+    """Whether a text anywhere in the settings has a $ that is not part of $$."""
+    if isinstance(value, dict):
+        return any(map(has_variable, [*value, *value.values()]))
+    if isinstance(value, list):
+        return any(map(has_variable, value))
+    return isinstance(value, str) and "$" in value.replace("$$", "")
+
+
+def without_value(entries) -> list[str]:
+    """The names in `environment` or `args` that take their value from the shell of whoever runs Compose."""
+    if isinstance(entries, dict):
+        return [name for name, value in entries.items() if value is None]
+    return [str(entry) for entry in entries or [] if "=" not in str(entry)]
+
+
+def unsafe_as_written(settings) -> list[str]:
+    """Why the settings, as the file writes them, must not run. The final settings can leave out what shows here: a
+    file that is read, a service behind a profile, or a name that takes its value from the reader's shell."""
+    services = services_of(settings)
+    if services is None:
+        return [f"docker printed no services for {COMPOSE}"]
+    problems = unknown_settings(settings, services)
+    if has_variable(settings):
+        problems.append(f"{COMPOSE} has a $, which Compose fills from the reader's variables")
+    for name, service in services.items():
+        build = service.get("build")
+        args = build.get("args") if isinstance(build, dict) else None
+        problems += [f"service '{name}': {variable} in {where} has no value, so the reader's own would be used"
+                     for where, entries in (("environment", service.get("environment")), ("args", args))
+                     for variable in without_value(entries)]
+    return problems
+
+
+def unsafe_settings(settings, project: str, work: Path, images: frozenset[str]) -> list[str]:
+    """Why these settings (the JSON of `docker compose config`) must not run. Empty if they are safe."""
+    services = services_of(settings)
+    if services is None:
+        return [f"docker printed no services for {COMPOSE}"]
+    problems = unknown_settings(settings, services)
+    if CHECK_SERVICE not in services:
+        problems.append(f"it needs a service named '{CHECK_SERVICE}', whose exit code is the result")
+    for kind, drivers in (("volume", ("local",)), ("network", ("bridge",))):
+        for key, value in (settings.get(f"{kind}s") or {}).items():
+            value = value or {}
+            if value.get("name", f"{project}_{key}") != f"{project}_{key}" or value.get("driver", drivers[0]) not in drivers:
+                problems.append(not_the_labs_own(kind, key))
+    for name, service in services.items():
+        problems += [f"service '{name}': {problem}" for problem in unsafe_service(service, work, images)]
+    return list(dict.fromkeys(problems))
+
+
 def unsafe_service(service: dict, work: Path, images: frozenset[str]) -> list[str]:
-    problems = [f"'{key}' is not allowed in a lab" for key, value in service.items() if value and key not in SERVICE_KEYS]
+    problems = []
     for volume in service.get("volumes") or []:
         if volume.get("type") == "bind":
             if not inside(volume.get("source"), work):
@@ -1010,15 +1155,14 @@ def unsafe_service(service: dict, work: Path, images: frozenset[str]) -> list[st
 
 
 def unsafe_build(build: dict, work: Path, images: frozenset[str]) -> list[str]:
-    problems = [f"build: '{key}' is not allowed in a lab" for key, value in build.items() if value and key not in BUILD_KEYS]
     context = str(build.get("context"))
     file = Path(context) / str(build.get("dockerfile") or "Dockerfile")
     if not inside(context, work) or not inside(str(file), work):
-        return [*problems, f"build: {file} is outside the lab"]
+        return [f"build: {file} is outside the lab"]
     text = read_text(file)
     if text is None:
-        return [*problems, f"build: can't read {file.name}"]
-    return problems + dockerfile_problems(text, images)
+        return [f"build: can't read {file.name}"]
+    return dockerfile_problems(text, images)
 
 
 def inside(path, work: Path) -> bool:
@@ -1129,8 +1273,13 @@ def find_docker() -> tuple[list[str], str]:
     if not works:
         why = f"Docker has no Compose: {said}" if said else "not installed"
         raise NotReady(f"{why}\n  To install it, see {DOCKER_INSTALL}")
+    version = re.search(r"\bv?(\d+)\.(\d+)\.\d+", said)
+    if not version or (int(version[1]), int(version[2])) < COMPOSE_NEEDED:
+        raise NotReady(f"Docker Compose {'.'.join(map(str, COMPOSE_NEEDED))} or newer is needed, and `docker compose "
+                       f"version` says: {said or 'nothing'}\n  To update it, see {DOCKER_INSTALL}")
     if not try_tool(["docker", "info"], here)[0]:
-        raise NotReady("Docker is installed, but it isn't running\n  Start Docker (Docker Desktop, or its service), and try again")
+        raise NotRunning("Docker is installed, but it isn't running\n  Start Docker (Docker Desktop, or its service), "
+                         "and try again")
     return ["docker", "compose"], f"{said}, running"
 
 
@@ -1216,6 +1365,15 @@ def cmd_render(args) -> int:
     if unknown:
         raise LabError(f"--fresh: no such lab in the spec: {', '.join(sorted(unknown))}")
     base = lab_folder(args.spec)
+    if framework_of(spec) == "docker":  # no check, no command: the sheet gets one only for settings that were read
+        try:
+            find_docker()
+        except NotRunning:
+            pass  # `docker compose config` needs no running Docker
+        except NotReady as e:
+            print(f"not written: the settings of these Docker labs can't be checked here: {e}")
+            return EXIT_SKIPPED
+        check_settings(spec, base)
     sheet, solutions = lab_sheet(spec, base), solutions_sheet(spec, base)
     name = spec_name(args.spec)
     write_atomic(args.spec.with_name(f"{name}.lab.md"), sheet)
@@ -1239,10 +1397,12 @@ def cmd_verify(args) -> int:
         try:
             program, _ = find_tool(framework, args.spec.parent)
         except NotReady as e:
+            if isinstance(e, NotRunning):
+                check_settings(spec, base)  # a refusal must not wait until Docker runs
             print(f"skipped: {', '.join(lab['id'] for lab in spec['labs'])}: {framework} is not ready here: {e}\n"
                   "These labs were not tested on this machine.")
             return EXIT_SKIPPED
-    runner = Runner(framework, program, args.timeout, frozenset(map(image_name, spec["setup"].get("images") or [])))
+    runner = Runner(framework, program, args.timeout, plan_images(spec))
     failed = skipped = 0
     for lab in spec["labs"]:
         try:
