@@ -22,10 +22,13 @@ as PDF (one slide per page).
 The plugin also has a second skill, **practice-chapter**, for keeping what you read. It makes one quiz page per
 chapter, that you do on your own, also on a phone and without a network:
 
-- **True/False and multiple-choice questions**, 10–20 of them, that cover the whole chapter. Some use an idea in a
-  new situation.
+- **True/False, multiple-choice and "Select all that apply" questions**, 10–20 of them, that cover the whole
+  chapter. Some use an idea in a new situation.
+- **Select all that apply** has 2 or more right answers, and the page doesn't say how many. Tick them and tap
+  **Check**. You get the point only if every right answer is ticked, and nothing else. Then each option shows if it
+  is right, and what you missed or ticked by mistake.
 - **Feedback at once**: right or wrong, a short reason, the sentence in the chapter that shows it, and where to read
-  again. Answers are not shown before you choose, and your first answer is final.
+  again. Answers are not shown before you answer, and your first answer is final.
 - **A score** at the end, and a "Start again" button. The page saves nothing.
 - **Checked against the chapter.** Each quote is checked against the chapter text.
 

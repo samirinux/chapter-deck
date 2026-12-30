@@ -8,7 +8,7 @@
     {
       "name": "chapter-deck",
       "source": "./plugins/chapter-deck",
-      "description": "Summarise a book chapter's main concepts as a slide deck with Jargon buster boxes for non-native English readers, make flip cards of its phrasal verbs and idioms, take an offline True/False and multiple-choice quiz of the chapter, and make hands-on labs for technical chapters."
+      "description": "Summarise a book chapter's main concepts as a slide deck with Jargon buster boxes for non-native English readers, make flip cards of its phrasal verbs and idioms, take an offline quiz of the chapter with True/False, multiple-choice and select-all-that-apply questions, and make hands-on labs for technical chapters."
     }
   ]
 }
