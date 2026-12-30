@@ -1,0 +1,128 @@
+{
+  "book": {
+    "title": "Systems That Hold Up",
+    "chapter_title": "Caching",
+    "chapter_number": 4,
+    "source": "../summarize-chapter/examples/sample-chapter.md"
+  },
+  "status": "approved",
+  "mode": "exercise",
+  "reader_context": "Manages a team and does not write code. English is a second language.",
+  "setup": {
+    "framework": "written"
+  },
+  "labs": [
+    {
+      "id": "lab-01",
+      "concept": "Choosing cache-aside or write-through",
+      "title": "Two systems, two choices",
+      "type": "apply-to-a-case",
+      "goal": "Choose a pattern for filling the cache for two systems, and give the reason for each choice.",
+      "passes_when": "Each choice has a reason that comes from how the data of that system is used.",
+      "minutes": 15,
+      "evidence": "Pick the one that matches how your data is used.",
+      "look_up": "Patterns for filling the cache, all paragraphs",
+      "steps": [
+        "Read the two cases in worksheet.md.",
+        "For each case, write how often the data is written, how often it is read, and what a wrong value costs.",
+        "Write your choice and your reason in the worksheet."
+      ],
+      "files": [
+        "worksheet.md"
+      ],
+      "hints": [
+        "For each pattern, ask what it makes slower, and what it may store for nothing.",
+        "Imagine that a reader sees an old value for one minute. Is that a small problem or a big one in this case?"
+      ],
+      "self_check": [
+        "Does each reason name a fact from the case, and not only a rule from the chapter?",
+        "Did you say what your choice costs, and why that cost is fine here?",
+        "Would your choice change if one fact of the case were different? Which fact?"
+      ],
+      "solution": {
+        "explanation": "The question is not which pattern is better. It is which cost this system can carry. Cache-aside stores only what someone asked for, but a cached value can be old. Write-through is always fresh, but every write is slower.",
+        "files": [
+          "worksheet.md"
+        ]
+      }
+    },
+    {
+      "id": "lab-02",
+      "concept": "Expiry and invalidation",
+      "title": "What is wrong with this plan?",
+      "type": "find-the-mistake",
+      "goal": "Find the weak point in a team's plan against stale data, and write a better rule.",
+      "passes_when": "You name the mistake, say who will see its effect, and your new rule prevents it.",
+      "minutes": 15,
+      "evidence": "Invalidation is precise but easy to get wrong, because every place that writes the data has to remember to do it.",
+      "look_up": "Keeping data fresh: expiry and invalidation, paragraphs 2 and 3",
+      "steps": [
+        "Read the team's plan in worksheet.md.",
+        "Underline each sentence that says what happens when a price changes.",
+        "Write the mistake, its effect and your new rule in the worksheet."
+      ],
+      "files": [
+        "worksheet.md"
+      ],
+      "hints": [
+        "Make a list of every person or program that can change a price.",
+        "For each one on your list, ask what the plan says about the cached copy."
+      ],
+      "self_check": [
+        "Did you name one clear mistake, and not only say that the plan is risky?",
+        "Did you say what a customer would see, and for how long?",
+        "Does your rule still work if someone forgets a step?"
+      ],
+      "solution": {
+        "explanation": "The plan depends on people and programs that must all remember one step. The chapter gives two tools. A good plan uses both: invalidation to be fast, and a time-to-live so that a mistake can't last long.",
+        "files": [
+          "worksheet.md"
+        ]
+      }
+    },
+    {
+      "id": "lab-03",
+      "concept": "A plan for a cache",
+      "title": "Plan a cache for a library website",
+      "type": "capstone",
+      "concepts": [
+        "Choosing cache-aside or write-through",
+        "Expiry and invalidation"
+      ],
+      "goal": "Write a one-page plan for the cache of a library website, from the first request to the day when it fails.",
+      "passes_when": "Your plan answers every question in the worksheet, and each answer has a reason.",
+      "minutes": 30,
+      "evidence": "Measure the hit ratio, choose an expiry strategy on purpose, and plan for the moment the cache is empty.",
+      "look_up": "Summary",
+      "steps": [
+        "Read the case in worksheet.md.",
+        "Answer the questions in order. One or two sentences for each answer are enough.",
+        "Read your plan again as the person who must build it. Is anything not clear?"
+      ],
+      "files": [
+        "worksheet.md"
+      ],
+      "hints": [
+        "Which data on the page changes often, and which almost never changes? They don't need the same answer.",
+        "For the last question, imagine the first minute after the cache starts again, on a busy morning."
+      ],
+      "self_check": [
+        "Does your plan treat data that changes often differently from data that almost never changes?",
+        "Does it say how to see if the cache helps?",
+        "Does it say what happens when the cache is empty?"
+      ],
+      "solution": {
+        "explanation": "A good plan starts from the data, not from the tool. The book details and the number of free copies need different answers. The plan also says how to measure the cache, and what happens on its worst day.",
+        "files": [
+          "worksheet.md"
+        ]
+      }
+    }
+  ],
+  "left_out": [
+    {
+      "concept": "LRU eviction",
+      "reason": "It is a rule that a program follows. Without code, a quiz question tests it better."
+    }
+  ]
+}

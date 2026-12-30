@@ -1,0 +1,198 @@
+{
+  "book": {
+    "title": "Systems That Hold Up",
+    "chapter_title": "Caching",
+    "chapter_number": 4,
+    "source": "../summarize-chapter/examples/sample-chapter.md"
+  },
+  "status": "approved",
+  "mode": "both",
+  "reader_context": "Writes Python. English is a second language.",
+  "setup": {
+    "language": "Python 3.11 or newer",
+    "version_command": "python3 --version",
+    "install": "https://www.python.org/downloads/",
+    "found": "Python 3.13.1",
+    "framework": "plain"
+  },
+  "labs": [
+    {
+      "id": "lab-01",
+      "concept": "Hit ratio",
+      "title": "Watch the hit ratio move",
+      "type": "guided-demo",
+      "goal": "Run a small cache, then change the list of requests and see how the hit ratio moves.",
+      "passes_when": "You can say, before you run it, if a change makes the hit ratio go up or down.",
+      "minutes": 10,
+      "evidence": "The share of requests answered by the cache is the hit ratio.",
+      "look_up": "Hits, misses and the hit ratio, paragraph 1",
+      "steps": [
+        "Read hit_ratio.py. Find the line that counts a hit.",
+        "Run it, and read the two lines that it prints.",
+        "Try each change below. Say what you expect before you run it."
+      ],
+      "files": [
+        "hit_ratio.py"
+      ],
+      "check_command": "python3 hit_ratio.py",
+      "experiments": [
+        {
+          "file": "hit_ratio.py",
+          "from": "[\"home\", \"cart\", \"home\", \"home\", \"cart\"]",
+          "to": "[\"home\", \"cart\", \"help\", \"news\", \"shop\"]",
+          "see": "hit ratio: 0%",
+          "why": "Every page is asked for only once, so the cache never has the answer yet. A cache helps only when the same question comes again."
+        },
+        {
+          "file": "hit_ratio.py",
+          "from": "\"cart\"]",
+          "to": "\"cart\"] * 4",
+          "see": "hit ratio: 90%",
+          "why": "There are still only 2 misses, one for each page, but now there are 20 requests. The more often the same pages are read, the less the first misses count."
+        }
+      ]
+    },
+    {
+      "id": "lab-02",
+      "concept": "Hit ratio",
+      "title": "Measure a dictionary app",
+      "type": "fill-in-the-gap",
+      "goal": "Finish a cache for a dictionary app, so that it can report its own hit ratio.",
+      "passes_when": "All the tests in test_counting_cache.py pass.",
+      "minutes": 15,
+      "evidence": "Do not judge a cache by its size. Judge it by its hit ratio.",
+      "look_up": "Hits, misses and the hit ratio, paragraph 2",
+      "steps": [
+        "Run the check and read which tests fail.",
+        "Read counting_cache.py, and find the two gaps marked TODO.",
+        "Fill in the gaps, one at a time. Run the check after each one."
+      ],
+      "files": [
+        "counting_cache.py",
+        "test_counting_cache.py"
+      ],
+      "check_command": "python3 -m unittest test_counting_cache",
+      "hints": [
+        "Take three requests, for example \"sun\", \"sun\", \"moon\". On paper, write what each counter must be after each request.",
+        "The ratio needs two numbers. Which one can be zero, and what happens to a division then?"
+      ],
+      "solution": {
+        "explanation": "Every request is counted, and a request is a hit only if the word is already in the cache. That test must come before the word is stored, or every request looks like a hit. The hit ratio is hits divided by requests. Before the first request there is nothing to divide, so the answer is 0.",
+        "files": [
+          "counting_cache.py"
+        ]
+      }
+    },
+    {
+      "id": "lab-03",
+      "concept": "Time-to-live (TTL)",
+      "title": "Watch an old price disappear",
+      "type": "guided-demo",
+      "goal": "Run a shop that caches a price, then change the TTL and see how long the old price is shown.",
+      "passes_when": "You can explain what a shorter and a longer TTL cost.",
+      "minutes": 10,
+      "evidence": "each entry is thrown away automatically after a fixed time, such as sixty seconds.",
+      "look_up": "Keeping data fresh: expiry and invalidation, paragraph 2",
+      "steps": [
+        "Read ttl_demo.py. The time is only a number in this code, so you don't have to wait.",
+        "Run it. Find the second when the new price is shown for the first time.",
+        "Try each change below. Say what you expect before you run it."
+      ],
+      "files": [
+        "ttl_demo.py"
+      ],
+      "check_command": "python3 ttl_demo.py",
+      "experiments": [
+        {
+          "file": "ttl_demo.py",
+          "from": "TTL = 60",
+          "to": "TTL = 20",
+          "see": "second 30: 12 from the database",
+          "why": "The entry is thrown away after 20 seconds, so the new price is shown sooner. The cost is one more read from the database."
+        },
+        {
+          "file": "ttl_demo.py",
+          "from": "TTL = 60",
+          "to": "TTL = 600",
+          "see": "second 90: 10 from the cache",
+          "why": "The entry lives for 10 minutes, so the shop still shows the old price a minute after the change. A long TTL saves reads, but the data is stale for longer."
+        }
+      ]
+    },
+    {
+      "id": "lab-04",
+      "concept": "Time-to-live (TTL)",
+      "title": "The weather that never changes",
+      "type": "debug-the-broken-code",
+      "goal": "Find why a weather app keeps showing an old report for popular cities, and fix it.",
+      "passes_when": "All the tests in test_weather_cache.py pass.",
+      "minutes": 15,
+      "evidence": "The cached copy has become stale.",
+      "look_up": "Keeping data fresh: expiry and invalidation, paragraphs 1 and 2",
+      "steps": [
+        "Run the check and read which test fails.",
+        "Read weather_cache.py. Follow one city through the calls of the failing test.",
+        "Fix the bug. Change as little as you can.",
+        "Run the check again until every test passes."
+      ],
+      "files": [
+        "weather_cache.py",
+        "test_weather_cache.py"
+      ],
+      "check_command": "python3 -m unittest test_weather_cache",
+      "hints": [
+        "The app is right for a city that is read only now and then. What is different for a city that is read all the time?",
+        "Make a table for one city: the time of each read, and what the cache holds after it."
+      ],
+      "solution": {
+        "explanation": "Each read stored the entry again with the time of the read. So the age of a popular entry went back to zero each time, and it never got old enough to be thrown away. The TTL must count from the moment the data was loaded, not from the last read. The fix is to remove that line.",
+        "files": [
+          "weather_cache.py"
+        ]
+      }
+    },
+    {
+      "id": "lab-05",
+      "concept": "A cache that is fresh and measured",
+      "title": "Build a page cache for a news site",
+      "type": "capstone",
+      "concepts": [
+        "Hit ratio",
+        "Time-to-live (TTL)"
+      ],
+      "goal": "Build the cache of a news site: it keeps each page for a fixed time, and it reports its hit ratio.",
+      "passes_when": "All the tests in test_page_cache.py pass.",
+      "minutes": 35,
+      "evidence": "Measure the hit ratio, choose an expiry strategy on purpose, and plan for the moment the cache is empty.",
+      "look_up": "Summary",
+      "steps": [
+        "Read the descriptions in page_cache.py.",
+        "Read test_page_cache.py, and write down in your own words what each test expects.",
+        "Make the tests pass one by one, from the first to the last.",
+        "Run the check until every test passes."
+      ],
+      "files": [
+        "page_cache.py",
+        "test_page_cache.py"
+      ],
+      "check_command": "python3 -m unittest test_page_cache",
+      "hints": [
+        "Start with a cache that never throws anything away. Which tests pass already?",
+        "You need to know two things about each stored page. Which two?",
+        "Is a request for a page that is too old a hit or a miss? Read the test about it again."
+      ],
+      "solution": {
+        "explanation": "Each entry holds the text and the time when it was loaded. A request is a hit only if the page is there and still young enough. In every other case the page is loaded again and stored with the new time. An old page counts as a miss, so a short TTL makes the hit ratio lower: this is the trade-off of the chapter.",
+        "files": [
+          "page_cache.py"
+        ]
+      }
+    }
+  ],
+  "left_out": [
+    {
+      "concept": "Choosing write-through or cache-aside",
+      "reason": "It is a judgement about how your data is used, so there is no single result to run."
+    }
+  ]
+}

@@ -117,7 +117,7 @@ class FakeTools(Workspace):
 
     def program(self, path, code):
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(f"#!{sys.executable}\n{code}", "utf-8")
+        path.write_text(f"#!{sys.executable} -IS\n{code}", "utf-8")  # -IS: a faster start
         path.chmod(0o755)
 
     def lab(self, files, solved, n=1, **over):

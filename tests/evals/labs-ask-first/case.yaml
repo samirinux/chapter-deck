@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: labs-ask-first
+expected_outcome: |
+  Claude reads the chapter and asks one round of questions (guided, exercise or both; which framework; a capstone or not), then stops. No plan is written yet.
+context:
+  scaffold_script: place-files.sh
