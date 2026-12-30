@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render a quiz spec (JSON) of a chapter into one self-contained HTML page of True/False and multiple-choice questions.
+"""Render a quiz spec (JSON) of a chapter into one self-contained HTML page of True/False, multiple-choice and "Select all that apply" questions.
 
 Usage:
     python3 render_quiz.py quiz.json                    # writes quiz.html beside it
@@ -25,8 +25,11 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
-TRUE_FALSE, CHOICE = "true-false", "multiple-choice"
-TYPES = (TRUE_FALSE, CHOICE)
+TRUE_FALSE, CHOICE, SELECTION = "true-false", "multiple-choice", "multiple-selection"
+TYPES = (TRUE_FALSE, CHOICE, SELECTION)
+# "Select all that apply". With fewer than 4 options a guess is too easy.
+MIN_RIGHT, MIN_WRONG = 2, 1
+MIN_OPTIONS, MAX_OPTIONS = 4, 6
 THEMES = ("dark", "light")
 DEFAULT_THEME = "dark"
 MIN_QUESTIONS, MAX_QUESTIONS = 10, 20
@@ -143,6 +146,13 @@ def flatten(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
+def _texts(value: Any, least: int) -> list[str] | None:
+    """The list with each text trimmed, or None if it is not a list of `least` or more non-empty strings."""
+    if isinstance(value, list) and len(value) >= least and all(isinstance(t, str) and t.strip() for t in value):
+        return [t.strip() for t in value]
+    return None
+
+
 def _question(q: dict[str, Any], path: str, general: bool, haystack: str | None, report: Report) -> dict[str, Any]:
     kind = _req_str(q, "type", path, report).lower()
     if kind and kind not in TYPES:
@@ -169,6 +179,18 @@ def _question(q: dict[str, Any], path: str, general: bool, haystack: str | None,
         else:
             report.errors.append(f"{path}.wrong: a list of 2 or 3 non-empty strings")
             out["wrong"] = []
+    elif kind == SELECTION:
+        for key, least in (("answer", MIN_RIGHT), ("wrong", MIN_WRONG)):
+            texts = _texts(q.get(key), least)
+            if texts is None:
+                report.errors.append(f"{path}.{key}: a list of {least} or more non-empty strings")
+            out[key] = texts or []
+        if out["answer"] and out["wrong"]:
+            options = [_same(t) for t in [*out["answer"], *out["wrong"]]]
+            if not MIN_OPTIONS <= len(options) <= MAX_OPTIONS:
+                report.errors.append(f"{path}: {MIN_OPTIONS} to {MAX_OPTIONS} options in all (got {len(options)})")
+            if len(options) != len(set(options)):
+                report.errors.append(f"{path}: the same option is there twice")
 
     out["new_situation"] = _opt_bool(q, "new_situation", path, report)
 
@@ -286,23 +308,35 @@ def ordered_options(q: dict[str, Any]) -> list[tuple[str, bool]]:
     words, so a page that is made again looks the same, and a changed question leaves the others alone."""
     if q["type"] == TRUE_FALSE:
         return [("True", q["answer"] is True), ("False", q["answer"] is False)]
-    options = [(q["answer"], True), *((w, False) for w in q["wrong"])]
+    right = q["answer"] if q["type"] == SELECTION else [q["answer"]]
+    options = [*((a, True) for a in right), *((w, False) for w in q["wrong"])]
     return sorted(options, key=lambda o: hashlib.sha256(f"{q['question']}\0{o[0]}".encode()).digest())
 
 
 def render_question(n: int, total: int, q: dict[str, Any]) -> str:
+    many = q["type"] == SELECTION
     # Each option is a radio group of its own. In one group, the arrow keys would change the first answer.
-    options = "".join(
-        f'<label class="opt {"right" if right else "wrong"}"><input type="radio" name="q{n}{chr(ord("a") + i)}">'
-        f'<span>{inline(text)}</span><span class="mark">{"Right answer" if right else "Not right"}</span></label>\n'
-        for i, (text, right) in enumerate(ordered_options(q))
-    )
-    prompt = "True or false? " if q["type"] == TRUE_FALSE else ""
+    box = "checkbox" if many else "radio"
+    options = ""
+    for i, (text, right) in enumerate(ordered_options(q)):
+        slip = f'<span class="slip">{"You missed it" if right else "You ticked it"}</span>' if many else ""
+        options += (
+            f'<label class="opt {"right" if right else "wrong"}"><input type="{box}" name="q{n}{chr(ord("a") + i)}">'
+            f'<span>{inline(text)}</span><span class="mark">{"Right answer" if right else "Not right"}</span>'
+            f'{slip}</label>\n')
+    result = ""
+    if many:
+        # A reader can't turn a radio button off, so it locks the question.
+        options += f'<label class="check"><input type="radio" name="q{n}z"><span>Check</span></label>\n'
+        result = ('<p class="result"><span class="ok">This counts as right.</span><span class="no">This counts as '
+                  'wrong. You need every right answer, and nothing else.</span></p>')
+    prompt = {TRUE_FALSE: "True or false? ", SELECTION: "Select all that apply. "}.get(q["type"], "")
     quote = f'<p class="quote"><b>In the chapter:</b> \u201c{inline(q["evidence"])}\u201d</p>' if q["evidence"] else ""
     return (
-        f'<fieldset class="q" id="q{n}"><legend>{n} of {total}. {prompt}{inline(q["question"])}</legend>\n'
+        f'<fieldset class="q{" multi" if many else ""}" id="q{n}">'
+        f'<legend>{n} of {total}. {prompt}{inline(q["question"])}</legend>\n'
         f"{options}"
-        f'<div role="status"><div class="why"><p>{inline(q["explanation"])}</p>{quote}'
+        f'<div role="status"><div class="why">{result}<p>{inline(q["explanation"])}</p>{quote}'
         f'<p><b>Look up:</b> {inline(q["look_up"])}</p></div></div></fieldset>'
     )
 
@@ -367,16 +401,40 @@ input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent)}
 .why p:last-child{margin:0}
 .quote{color:var(--muted);font-style:italic}
 .quote b{font-style:normal;color:var(--ink)}
-/* After a choice: show the answer, and lock the question for mouse, touch and keyboard. */
-.q:has(input:checked) .why{display:block}
-.q:has(input:checked) .opt{pointer-events:none;cursor:default}
-.q:has(input:checked) input:not(:checked){visibility:hidden}
-.q:has(input:checked) .right{border-color:var(--right)}
-.q:has(input:checked) .right .mark{display:inline;color:var(--right)}
-.wrong:has(input:checked){border-color:var(--wrong)}
-.wrong:has(input:checked) .mark{display:inline;color:var(--wrong)}
-.right input:checked{counter-increment:right left -1}
-.wrong input:checked{counter-increment:wrong left -1}
+/* After a choice: show the answer, and lock the question for mouse, touch and keyboard. A chosen radio button
+   is an answer: an option, or Check. A tick alone is not. */
+.q:has([type=radio]:checked) .why{display:block}
+.q:has([type=radio]:checked) .opt{pointer-events:none;cursor:default}
+.q:has([type=radio]:checked) input:not(:checked){visibility:hidden}
+.q:has([type=radio]:checked) .right{border-color:var(--right)}
+.q:has([type=radio]:checked) .right .mark{display:inline;color:var(--right)}
+.q:has([type=radio]:checked) .wrong:has(input:checked){border-color:var(--wrong)}
+.q:has([type=radio]:checked) .wrong:has(input:checked) .mark{display:inline;color:var(--wrong)}
+.right [type=radio]:checked{counter-increment:right left -1}
+.wrong [type=radio]:checked{counter-increment:wrong left -1}
+/* Select all that apply. Check looks like a button, with a radio button under it. With nothing ticked it is grey,
+   and can't be reached. */
+.check{position:relative;display:flex;align-items:center;justify-content:center;min-height:48px;border:2px solid var(--accent);border-radius:8px;font-weight:700;color:var(--accent);cursor:pointer}
+.check input{position:absolute;opacity:0}
+.check:has(:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
+.multi:not(:has([type=checkbox]:checked)) .check,.multi:has([type=radio]:checked) .check{border-color:var(--line);color:var(--muted);pointer-events:none;cursor:default}
+.multi:not(:has([type=checkbox]:checked)) .check input{visibility:hidden}
+.slip,.ok,.no{display:none}
+.result{font-weight:700}
+/* After Check, the tick boxes go, so the keyboard can't reach them. A drawn tick shows what was ticked. */
+.multi:has([type=radio]:checked) [type=checkbox]{display:none}
+.multi:has([type=radio]:checked) .opt{display:grid;grid-template-columns:20px 1fr;gap:2px 10px}
+.multi:has([type=radio]:checked) .opt::before{content:""}
+.multi:has([type=radio]:checked) .opt:has(:checked)::before{content:"\u2713";font-weight:700;text-align:center}
+.multi .mark,.multi .slip{grid-column:2;margin:0}
+.multi:has([type=radio]:checked) .wrong .mark{display:inline;color:var(--muted)}
+.multi:has([type=radio]:checked) .right:not(:has(:checked)) .slip,.multi:has([type=radio]:checked) .wrong:has(:checked) .slip{display:inline;color:var(--wrong);font-weight:700}
+.multi:has([type=radio]:checked) .ok{display:inline;color:var(--right)}
+.multi:has(.right input:not(:checked),.wrong input:checked) .ok{display:none}
+.multi:has(.right input:not(:checked),.wrong input:checked) .no{display:inline;color:var(--wrong)}
+/* Count on the question: paper hides Check, and CSS doesn't count an element with display:none. */
+.multi:has([type=radio]:checked){counter-increment:right left -1}
+.multi:has([type=radio]:checked):has(.right input:not(:checked),.wrong input:checked){counter-increment:wrong left -1}
 #score{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:16px;font-size:18px}
 #score p{margin:0 0 12px}
 .n-right::after{content:counter(right)}
@@ -391,7 +449,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline
 @media print{
   :root,:root[data-theme]{--stage:#fff!important;--paper:#fff!important;--card:#fff!important;--ink:#000!important;--muted:#333!important}
   body{padding:0}
-  button,header label{display:none}
+  button,header label,.check{display:none}
   .q{break-inside:avoid}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
