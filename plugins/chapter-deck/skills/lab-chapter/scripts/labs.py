@@ -27,17 +27,28 @@ from xml.etree import ElementTree
 
 # The one-line explanation of each lab type, as the lab sheet shows it.
 TYPES = {
+    "guided-demo": "Run code that is ready, change it, and see what happens.",
     "predict-then-run": "Write down what you expect, then run the code and compare.",
     "fill-in-the-gap": "Finish code that has a few gaps marked TODO.",
     "debug-the-broken-code": "Find and fix the one bug that the chapter warns about.",
     "small-build": "Build one small piece from an empty module.",
     "refactor": "Improve working code without changing what it does.",
+    "capstone": "Use the ideas of the chapter together in one project.",
+}
+GUIDED = ("guided-demo",)
+# What the reader asked for, as the plan shows it. A spec from before 0.9.0 has no mode: it holds exercises.
+MODES = {
+    "guided": "guided labs, with code that is ready to run and to change",
+    "exercise": "exercises, each with a task to do and a check",
+    "both": "a guided lab for each concept, then an exercise on it in a new situation",
 }
 STATUSES = ("proposed", "approved")
 LAB_ID = re.compile(r"lab-[0-9]{2}\Z")
 # One command only: the logic of a check belongs in a check file, never in a shell line.
-SHELL = re.compile(r"[|&;<>`]|\$\(")
+SHELL = re.compile(r"[|&;<>`\r\n]|\$\(")
+VARIABLE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 MAX_LABS, MAX_LAB_MINUTES, MAX_TOTAL_MINUTES, MAX_HINTS, MAX_STEPS = 6, 60, 120, 3, 8
+MAX_PAIRS, MAX_EXPERIMENTS = 4, 4
 MIN_SPOILER = 12  # characters, not counting spaces
 PREDICTION = "prediction.txt"
 STARTERS = "starters"
@@ -65,6 +76,11 @@ def is_text(value) -> bool:
 
 def is_texts(value) -> bool:
     return isinstance(value, list) and bool(value) and all(is_text(v) for v in value)
+
+
+def one_of(value, names) -> bool:
+    """True if `value` is one of these names. A list or an object is not, and must not crash the lookup."""
+    return isinstance(value, str) and value in names
 
 
 def is_minutes(value) -> bool:
@@ -211,13 +227,13 @@ def check(spec, source: str | None = None, base: Path | None = None) -> tuple[li
             if lab_id in seen:
                 errors.append(f"lab id '{lab_id}' is used twice")
             seen.add(lab_id)
-        if lab.get("type") not in TYPES:
+        if not one_of(lab.get("type"), TYPES):
             errors.append(f"{where}type must be one of: {', '.join(TYPES)}")
         minutes = lab.get("minutes")
         if not is_minutes(minutes):
             errors.append(f"{where}minutes must be a whole number, 1 or more")
         else:
-            total += minutes
+            total += minutes if lab.get("type") != "capstone" else 0
             if minutes > MAX_LAB_MINUTES:
                 warnings.append(f"{where}minutes is {minutes}; a lab over {MAX_LAB_MINUTES} minutes is too long, split it")
         evidence = lab.get("evidence")
@@ -229,29 +245,83 @@ def check(spec, source: str | None = None, base: Path | None = None) -> tuple[li
         if approved:
             check_build(lab, where, base, errors, warnings)
 
-    if len(entries) > MAX_LABS:
-        warnings.append(f"{len(entries)} labs; keep {MAX_LABS} or fewer for one chapter")
+    check_modes(spec, [lab for lab in entries if isinstance(lab, dict)], errors, warnings)
     if total > MAX_TOTAL_MINUTES:
         warnings.append(f"the labs take {total} minutes in total; more than {MAX_TOTAL_MINUTES} is too much for one chapter")
     return errors, warnings
 
 
+def check_modes(spec: dict, entries: list[dict], errors: list[str], warnings: list[str]) -> None:
+    """The rules about the labs as a group: the mode, the pairs of 'both', the capstone and the number of labs."""
+    mode = spec.get("mode", "exercise")
+    if not one_of(mode, MODES):
+        errors.append(f"mode must be one of: {', '.join(MODES)}")
+        mode = None
+    capstones = [lab for lab in entries if lab.get("type") == "capstone"]
+    others = [lab for lab in entries if lab.get("type") != "capstone"]
+    for i, lab in enumerate(entries):
+        kind = lab.get("type")
+        if not one_of(kind, TYPES) or kind == "capstone":
+            continue
+        if mode == "guided" and kind not in GUIDED:
+            errors.append(f"labs[{i}].type is '{kind}', but in the mode 'guided' it must be one of: {', '.join(GUIDED)}")
+        if mode == "exercise" and kind in GUIDED:
+            errors.append(f"labs[{i}].type is '{kind}', but the mode is 'exercise'. For guided labs, "
+                          "set mode to 'guided' or 'both'")
+    if mode == "both":
+        check_pairs(others, errors, warnings)
+    elif len(others) > MAX_LABS:
+        warnings.append(f"{len(others)} labs; keep {MAX_LABS} or fewer for one chapter")
+    if len(capstones) > 1:
+        errors.append(f"{len(capstones)} labs are a capstone; use one capstone for one chapter")
+    elif capstones:
+        if entries[-1] is not capstones[0]:
+            errors.append("the capstone must be the last lab")
+        check_concepts(capstones[0], others, errors)
+
+
+def check_pairs(others: list[dict], errors: list[str], warnings: list[str]) -> None:
+    for start in range(0, len(others), 2):
+        pair = others[start:start + 2]
+        concepts = {squash(str(lab.get("concept"))) for lab in pair}
+        if [one_of(lab.get("type"), GUIDED) for lab in pair] != [True, False] or len(concepts) != 1:
+            errors.append(f"mode is 'both', so each concept needs a guided lab and then an exercise with the same concept: "
+                          f"see {' and '.join(str(lab.get('id')) for lab in pair)}")
+            return
+    if len(others) > 2 * MAX_PAIRS:
+        warnings.append(f"{len(others) // 2} pairs; keep {MAX_PAIRS} or fewer for one chapter")
+
+
+def check_concepts(capstone: dict, others: list[dict], errors: list[str]) -> None:
+    names = capstone.get("concepts")
+    if not is_texts(names):
+        errors.append("the capstone's concepts must be a list of 1 or more texts")
+        return
+    known = {squash(name) for name in names}
+    missing = {lab["concept"]: None for lab in others if is_text(lab.get("concept")) and squash(lab["concept"]) not in known}
+    if missing:
+        errors.append(f"the capstone must use every concept that has a lab; its concepts leave out: {', '.join(missing)}")
+
+
 def check_build(lab: dict, where: str, base: Path | None, errors: list[str], warnings: list[str]) -> None:
     """The fields that only an approved lab needs: steps, files, the check, hints and the solution."""
     problems = len(errors)
+    if not all(is_text(lab.get(key)) for key in ("id", "goal", "passes_when")):
+        base = None  # already an error: the files can't be checked without these
+    guided = one_of(lab.get("type"), GUIDED)
     for key in ("steps", "files", "hints"):
-        if not is_texts(lab.get(key)):
+        if not is_texts(lab.get(key)) and not (guided and key == "hints" and key not in lab):
             errors.append(f"{where}{key} must be a list of 1 or more texts")
     for key, limit in (("steps", MAX_STEPS), ("hints", MAX_HINTS)):
         items = lab.get(key)
         if isinstance(items, list) and len(items) > limit:
             warnings.append(f"{where}{key} has {len(items)} entries; keep {limit} or fewer")
-    command = lab.get("check_command")
-    if not is_text(command):
-        errors.append(f"{where}check_command is missing or empty")
-    elif SHELL.search(command):
-        errors.append(f"{where}check_command must be one command, without | & ; < > or backticks: "
-                      "put the logic in a check file")
+    check_command(lab, where, errors)
+    if guided:
+        if "solution" in lab:
+            errors.append(f"{where}solution: a guided lab has no solution, because its code is ready")
+        check_guided(lab, where, base, errors, warnings, problems)
+        return
     solution = lab.get("solution")
     if solution is not None and not isinstance(solution, dict):
         errors.append(f"{where}solution must be an object with explanation and files")
@@ -261,22 +331,73 @@ def check_build(lab: dict, where: str, base: Path | None, errors: list[str], war
         errors.append(f"{where}solution.explanation is missing or empty")
     if not is_texts(solution.get("files")):
         errors.append(f"{where}solution.files must be a list of 1 or more texts")
-    starter_names = lab["files"] if is_texts(lab.get("files")) else []
     solution_names = solution["files"] if is_texts(solution.get("files")) else []
+    check_files(lab, where, base, solution_names, errors, problems)
+    if base is None or len(errors) > problems:
+        return
+    check_spoilers(lab, where, base / STARTERS / lab["id"], base / "solutions" / lab["id"], solution_names, errors)
+
+
+def check_command(lab: dict, where: str, errors: list[str]) -> None:
+    command = lab.get("check_command")
+    if not is_text(command):
+        errors.append(f"{where}check_command is missing or empty")
+    elif SHELL.search(command):
+        errors.append(f"{where}check_command must be one command, on one line, without | & ; < > or backticks: "
+                      "put the logic in a check file")
+    elif VARIABLE.match(command.strip()):
+        errors.append(f"{where}check_command must start with a program, not with a variable: "
+                      "set the variable in a check file")
+    else:
+        try:
+            shlex.split(command)
+        except ValueError as e:
+            errors.append(f"{where}check_command can't be read: {e}")
+
+
+def check_files(lab: dict, where: str, base: Path | None, solution_names: list[str], errors: list[str],
+                problems: int) -> None:
+    """Every listed file must stay inside the lab folder and exist."""
+    starter_names = lab["files"] if is_texts(lab.get("files")) else []
     for field, names in (("files", starter_names), ("solution.files", solution_names)):
         for name in names:
             if outside(name):
                 errors.append(f"{where}{field}: {name!r} must stay inside the lab folder")
-    if base is None or len(errors) > problems or not is_text(lab.get("id")):
+    if base is None or len(errors) > problems:
         return
-    start, solved = base / STARTERS / lab["id"], base / "solutions" / lab["id"]
-    for folder, names in ((start, starter_names), (solved, solution_names)):
+    for folder, names in ((STARTERS, starter_names), ("solutions", solution_names)):
         for name in names:
-            if not (folder / name).is_file():
-                errors.append(f"{where}file is missing: {base.name}/{folder.relative_to(base).as_posix()}/{name}")
-    if len(errors) > problems:
+            if not (base / folder / lab["id"] / name).is_file():
+                errors.append(f"{where}file is missing: {base.name}/{folder}/{lab['id']}/{name}")
+
+
+def check_guided(lab: dict, where: str, base: Path | None, errors: list[str], warnings: list[str],
+                 problems: int) -> None:
+    """The changes to try: each one replaces text that is in the file exactly once."""
+    changes = lab.get("experiments")
+    if not isinstance(changes, list) or not changes:
+        errors.append(f"{where}experiments must be a list of 1 or more changes to try")
+        changes = []
+    if len(changes) > MAX_EXPERIMENTS:
+        warnings.append(f"{where}experiments has {len(changes)} entries; keep {MAX_EXPERIMENTS} or fewer")
+    for i, change in enumerate(changes):
+        for key in ("file", "from", "to", "see", "why"):
+            if not isinstance(change, dict) or not is_text(change.get(key)):
+                errors.append(f"{where}experiments[{i}].{key} is missing or empty")
+    check_files(lab, where, base, [], errors, problems)
+    if base is None or len(errors) > problems:
         return
-    check_spoilers(lab, where, start, solved, solution_names, errors)
+    for i, change in enumerate(changes):
+        here, name = f"{where}experiments[{i}]", change["file"]
+        if name not in lab["files"]:
+            errors.append(f"{here}.file: {name} is not in files")
+            continue
+        found = (read_text(base / STARTERS / lab["id"] / name) or "").count(change["from"])
+        if change["from"] == change["to"]:
+            errors.append(f"{here} changes nothing: from and to are the same")
+        elif found != 1:
+            errors.append(f"{here}.from {'is in the file more than once' if found else f'is not in {name}'}: "
+                          f"{change['from'][:60]!r}")
 
 
 def check_spoilers(lab: dict, where: str, start: Path, solved: Path, solution_names: list[str],
@@ -393,19 +514,7 @@ def lab_sheet(spec: dict, base: Path) -> str:
     out.append("\n**To run a check,** open a terminal in the folder that holds this file. "
                "Every command below starts from there.")
     for lab in labs:
-        out += ["", f"## {lab['id']}: {lab['title']}", "",
-                f"**Concept:** {lab['concept']}  ", f"**Type:** `{lab['type']}`: {TYPES[lab['type']]}  ",
-                f"**Time:** {lab['minutes']} minutes", ""]
-        if is_text(lab.get("evidence")):
-            out += [quoted(lab["evidence"]), ""]
-        out += [f"Read again: {lab['look_up']}", "", f"**Your goal:** {lab['goal']}", "", "**Steps:**", ""]
-        out += [f"{n}. {step}" for n, step in enumerate(lab["steps"], 1)]
-        out += ["", "**Files:**", ""]
-        out += [f"- [{name}]({link(base, lab['id'], *Path(name).parts)})" for name in lab["files"]]
-        out += ["", "**Run the check:**", "", fenced(run_command(lab, base), "bash"), "",
-                f"**It works when:** {lab['passes_when']}", ""]
-        for n, hint in enumerate(lab["hints"], 1):
-            out += ["<details>", f"<summary>Hint {n} of {len(lab['hints'])}</summary>", "", hint, "", "</details>", ""]
+        out += lab_section(lab, base)
     if spec.get("left_out"):
         out += ["## Concepts with no lab", ""]
         out += [f"- **{e['concept']}**: {e['reason']}" for e in spec["left_out"]]
@@ -415,12 +524,57 @@ def lab_sheet(spec: dict, base: Path) -> str:
     return "\n".join(out)
 
 
+def lab_section(lab: dict, base: Path) -> list[str]:
+    """One lab in the lab sheet."""
+    out = ["", f"## {lab['id']}: {lab['title']}", "", f"**Concept:** {concept_of(lab)}  ",
+           f"**Type:** `{lab['type']}`: {TYPES[lab['type']]}  ", f"**Time:** {lab['minutes']} minutes", ""]
+    if is_text(lab.get("evidence")):
+        out += [quoted(lab["evidence"]), ""]
+    out += [f"Read again: {lab['look_up']}", "", f"**Your goal:** {lab['goal']}", "", "**Steps:**", ""]
+    out += [f"{n}. {step}" for n, step in enumerate(lab["steps"], 1)]
+    out += ["", "**Files:**", ""]
+    out += [f"- [{name}]({link(base, lab['id'], *Path(name).parts)})" for name in lab["files"]]
+    title = "Run it" if lab["type"] in GUIDED else "Run the check"
+    out += ["", f"**{title}:**", "", fenced(run_command(lab, base), "bash"), ""]
+    if lab["type"] in GUIDED:
+        out += changes_section(lab)
+    out += [f"**It works when:** {lab['passes_when']}", ""]
+    hints = lab.get("hints", [])
+    for n, hint in enumerate(hints, 1):
+        out += details(f"Hint {n} of {len(hints)}", hint)
+    return out
+
+
+def changes_section(lab: dict) -> list[str]:
+    out = ["**Try these changes,** one at a time. Before you run it, say what you expect. "
+           "Undo each change before the next one.", ""]
+    for n, change in enumerate(lab["experiments"], 1):
+        language = LANGUAGES.get(Path(change["file"]).suffix.lower(), "")
+        out += [f"**Change {n}.** In `{change['file']}`, find:", "", fenced(change["from"], language), "",
+                "and write this in its place:", "", fenced(change["to"], language), ""]
+        out += details(f"What you will see after change {n}, and why",
+                       f"{fenced(change['see'], '')}\n\n{change['why']}")
+    return out
+
+
+def details(summary: str, text: str) -> list[str]:
+    return ["<details>", f"<summary>{summary}</summary>", "", text, "", "</details>", ""]
+
+
+def concept_of(lab: dict) -> str:
+    """The concept of a lab. A capstone also names the concepts that it joins."""
+    return f"{lab['concept']} ({', '.join(lab['concepts'])})" if lab["type"] == "capstone" else lab["concept"]
+
+
 def solutions_sheet(spec: dict, base: Path) -> str:
     book = spec["book"]
     out = [f"# Solutions: {book['title']}, {book['chapter_title']}", "",
            "> **Spoiler warning.** These are the answers. Try each lab first, and open its solution only when you "
            "have tried or you are stuck.", ""]
-    for lab in spec["labs"]:
+    solved = [lab for lab in spec["labs"] if "solution" in lab]
+    if len(solved) < len(spec["labs"]):
+        out += ["The guided labs have no solutions: their code is ready to run.", ""]
+    for lab in solved:
         out += [f"## {lab['id']}: {lab['title']}", "", lab["solution"]["explanation"].strip(), "",
                 f"Read again: {lab['look_up']}", ""]
         for name in lab["solution"]["files"]:
@@ -462,11 +616,15 @@ def run_check(argv: list[str], cwd: Path, timeout: float) -> tuple[int | None, s
         proc = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
                                 start_new_session=posix)
-    except FileNotFoundError as e:
+    except OSError as e:
+        if re.search(r"[\\/]", argv[0]):  # a script of the lab, not a program to install
+            missing = isinstance(e, FileNotFoundError)
+            reason = "is not in the lab folder" if missing else f"can't be run: {e.strerror}"
+            raise LabError(f"{argv[0]} {reason}") from e
         raise NotInstalled(argv[0]) from e
     try:
         output, _ = proc.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
+    except BaseException as e:  # also Ctrl-C: the program has its own session, so it would keep running
         try:
             if posix:
                 os.killpg(proc.pid, signal.SIGKILL)  # the check may have started other programs
@@ -475,6 +633,8 @@ def run_check(argv: list[str], cwd: Path, timeout: float) -> tuple[int | None, s
         except ProcessLookupError:
             pass
         output, _ = proc.communicate()
+        if not isinstance(e, subprocess.TimeoutExpired):
+            raise
         return None, output
     return proc.returncode, output
 
@@ -483,27 +643,60 @@ def tail(output: str, lines: int = 12) -> str:
     return "\n".join("      " + line for line in output.strip().splitlines()[-lines:]) or "      (no output)"
 
 
-def verify_lab(lab: dict, base: Path, timeout: float) -> list[str]:
-    """Run the check on temporary copies. Return the problems found, empty if the lab works."""
-    argv = shlex.split(lab["check_command"])
-    problems = []
+def run_copy(lab: dict, base: Path, timeout: float, solved: bool = False,
+             change: dict | None = None) -> tuple[int | None, str]:
+    """Run a lab in a temporary copy of its starter, with the solution files or one change on top."""
     with tempfile.TemporaryDirectory(prefix="labs-verify-") as tmp:
-        for label in ("solution", "starter"):
-            work = Path(tmp) / label
-            shutil.copytree(base / STARTERS / lab["id"], work)
-            if label == "solution":
-                for name in lab["solution"]["files"]:
-                    target = work / name
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(base / "solutions" / lab["id"] / name, target)
-            code, output = run_check(argv, work, timeout)
-            must_pass = label == "solution" or lab["type"] == "refactor"
-            if code is None:
-                problems.append(f"with the {label}: the check timed out after {timeout:g} seconds\n{tail(output)}")
-            elif must_pass and code != 0:
-                problems.append(f"with the {label}: the check failed (exit {code}) but it must pass\n{tail(output)}")
-            elif not must_pass and code == 0:
-                problems.append(f"with the {label}: the check passed but it must fail, or it checks nothing")
+        work = Path(tmp) / lab["id"]
+        shutil.copytree(base / STARTERS / lab["id"], work)
+        for name in lab["solution"]["files"] if solved else []:
+            target = work / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(base / "solutions" / lab["id"] / name, target)
+        if change:
+            make_change(work / change["file"], change)
+        return run_check(shlex.split(lab["check_command"]), work, timeout)
+
+
+def make_change(path: Path, change: dict) -> None:
+    path.write_text(path.read_text("utf-8").replace(change["from"], change["to"]), "utf-8")
+
+
+def verify_lab(lab: dict, base: Path, timeout: float) -> list[str]:
+    """Run the lab on temporary copies. Return the problems found, empty if the lab works."""
+    if lab["type"] in GUIDED:
+        return verify_guided(lab, base, timeout)
+    problems = []
+    for label in ("solution", "starter"):
+        code, output = run_copy(lab, base, timeout, solved=label == "solution")
+        must_pass = label == "solution" or lab["type"] == "refactor"
+        if code is None:
+            problems.append(f"with the {label}: the check timed out after {timeout:g} seconds\n{tail(output)}")
+        elif must_pass and code != 0:
+            problems.append(f"with the {label}: the check failed (exit {code}) but it must pass\n{tail(output)}")
+        elif not must_pass and code == 0:
+            problems.append(f"with the {label}: the check passed but it must fail, or it checks nothing")
+    return problems
+
+
+def verify_guided(lab: dict, base: Path, timeout: float) -> list[str]:
+    """The code must run as it is, and each change must show something that was not there before."""
+    code, before = run_copy(lab, base, timeout)
+    if code is None:
+        return [f"before any change: it timed out after {timeout:g} seconds\n{tail(before)}"]
+    if code != 0:
+        return [f"before any change: it failed (exit {code}) but it must run\n{tail(before)}"]
+    problems = []
+    for n, change in enumerate(lab["experiments"], 1):
+        see = change["see"]
+        if see in before:
+            problems.append(f"change {n}: {see!r} is in the output before the change too, so it shows nothing new")
+            continue
+        code, after = run_copy(lab, base, timeout, change=change)
+        if code is None:
+            problems.append(f"change {n}: it timed out after {timeout:g} seconds\n{tail(after)}")
+        elif see not in after:
+            problems.append(f"change {n}: {see!r} is not in the output\n{tail(after)}")
     return problems
 
 
@@ -538,11 +731,11 @@ def cmd_plan(args) -> int:
         where += f" Install it from {setup['install']}."
     if setup.get("found"):
         where += f" Found on this machine: {setup['found']}."
-    lines += [where, ""]
+    lines += [where, "", f"**Mode:** {MODES[spec.get('mode', 'exercise')]}", ""]
     lines += ["| # | Concept | Type | What you will do | How you will know it works | Time |",
               "|---|---|---|---|---|---|"]
-    for n, lab in enumerate(spec["labs"], 1):
-        lines.append(f"| {n} | {cell(lab['concept'])} | `{lab['type']}` | {cell(lab['goal'])} | "
+    for lab in spec["labs"]:
+        lines.append(f"| {lab['id']} | {cell(concept_of(lab))} | `{lab['type']}` | {cell(lab['goal'])} | "
                      f"{cell(lab['passes_when'])} | {lab['minutes']} min |")
     lines += ["", f"**Total time:** {sum(lab['minutes'] for lab in spec['labs'])} minutes"]
     if spec.get("left_out"):
@@ -582,6 +775,8 @@ def cmd_verify(args) -> int:
             print(f"skipped: {lab['id']} needs '{e}', which is not installed here. "
                   "This lab was not tested on this machine.")
             continue
+        except LabError as e:
+            problems = [str(e)]
         if problems:
             failed += 1
             print(f"FAILED: {lab['id']} ({lab['title']})")
@@ -592,7 +787,9 @@ def cmd_verify(args) -> int:
     if skipped:
         return EXIT_SKIPPED
     count = len(spec["labs"])
-    print(f"ok: {count} lab{'s' * (count != 1)} verified: each check passes with its solution and fails with its starter")
+    guided = any(lab["type"] in GUIDED for lab in spec["labs"])
+    print(f"ok: {count} lab{'s' * (count != 1)} verified: each check passes with its solution and fails with its starter"
+          + ("; each guided lab runs, and its changes show what they say" if guided else ""))
     return 0
 
 

@@ -686,6 +686,13 @@ class BadSpecTests(Workspace):
         for bad in ("x", [], [3]):
             self.assertIn("self_check", self.errors(written_plan(written_lab(1, self_check=bad))))
 
+    def test_an_approved_lab_without_a_plan_field_is_an_error_not_a_crash(self):
+        self.save(approved())
+        for key in ("id", "goal", "passes_when", "concept", "type"):
+            spec = approved()
+            del spec["labs"][0][key]
+            self.assertIn(f"labs[0].{key}", self.errors(spec), key)
+
     def test_a_check_command_with_an_unclosed_quote_is_an_error(self):
         spec = approved()
         self.save(spec)
@@ -867,7 +874,9 @@ class CapstoneTests(Workspace):
 
     def test_it_must_name_every_concept_that_has_a_lab(self):
         self.assertIn("CONCEPT-2", self.errors(self.spec("CONCEPT-1")))
-        self.assertIn("concepts", self.errors(self.spec(concepts=None)))
+        spec = self.spec()
+        del spec["labs"][2]["concepts"]
+        self.assertIn("concepts", self.errors(spec))
 
     def test_it_must_be_the_last_lab_and_the_only_one(self):
         spec = self.spec()
