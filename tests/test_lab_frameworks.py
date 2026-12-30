@@ -527,6 +527,11 @@ class DockerTests(FakeTools):
         self.assertIn("config went wrong", self.run_cli("verify", self.spec_path, code=1))
         self.assertNotIn("up", self.subs())
 
+    def test_final_settings_that_cannot_be_read_are_refused(self):
+        self.docker("not settings", written=compose_settings())  # the file as written is fine
+        self.assertIn("printed no services", self.run_cli("verify", self.spec_path, code=1))
+        self.assertEqual(self.subs(), ["config", "config"])  # as written, then final: nothing is started
+
     # ----- images that the lab builds
 
     def built(self, text, **build):
