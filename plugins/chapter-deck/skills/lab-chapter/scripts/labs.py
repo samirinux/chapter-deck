@@ -923,8 +923,9 @@ def tail(output: str, lines: int = 12) -> str:
 @contextlib.contextmanager
 def lab_copy(lab: dict, base: Path, framework: str, solved: bool = False, change: dict | None = None):
     """A temporary copy of a lab's starter, with the solution files or one change on top."""
-    with tempfile.TemporaryDirectory(prefix="labs-verify-") as tmp:
-        work = Path(tmp).resolve() / lab["id"]
+    tmp = tempfile.TemporaryDirectory(prefix="labs-verify-")
+    try:
+        work = Path(tmp.name).resolve() / lab["id"]
         shutil.copytree(base / STARTERS / lab["id"], work)
         for name in lab["solution"]["files"] if solved else []:
             target = work / name
@@ -934,6 +935,12 @@ def lab_copy(lab: dict, base: Path, framework: str, solved: bool = False, change
         if change:
             make_change(work / change["file"], change)
         yield work
+    finally:
+        try:
+            tmp.cleanup()
+        except PermissionError:  # on Linux, what a container makes belongs to root
+            print(f"note: could not delete {tmp.name}, a temporary folder: a lab container made files in it that only "
+                  "an administrator can delete", file=sys.stderr)
 
 
 def run_copy(lab: dict, base: Path, runner: Runner, solved: bool = False,
