@@ -111,9 +111,10 @@ away an answer, changes one question when asked, and leaves the files of old cha
 without making them, that `lab-chapter` asks what the reader wants, shows a plan and stops, changes the plan when asked, builds and verifies the
 labs (also pairs with a capstone) only after approval, and plans written exercises for a chapter without code. Each
 case is one user turn, and any earlier state (such as a deck from a previous round) comes from the case's
-`files/` folder. CI doesn't run these cases, because they make real, billed model calls. They are kept
-outside the plugin so that it stays small, but `claude plugin eval` looks for them inside it. So run
-them on a temporary copy after a change to a skill:
+`files/` folder. Each judge sees only its own grader text and the chosen file or message. A grader must therefore
+stand alone and state any chapter facts it needs. CI doesn't run these cases, because they make real, billed
+model calls. They are kept outside the plugin so that it stays small, but `claude plugin eval` looks for them
+inside it. So run them on a temporary copy after a change to a skill:
 
 ```bash
 tmp=$(mktemp -d)

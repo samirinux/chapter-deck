@@ -477,6 +477,30 @@ class EvalDeckFixtureTests(unittest.TestCase):
             self.assertEqual('class="slide appendix' in page, old, str(deck))
 
 
+class EvalGraderTextTests(unittest.TestCase):
+    """An eval judge gets one grader's text, so each grader must stand alone."""
+
+    EVALS = Path(__file__).resolve().parent / "evals"
+
+    @staticmethod
+    def text(grader: Path) -> str:
+        return " ".join(grader.read_text("utf-8").split())
+
+    def test_no_grader_points_at_a_question_it_does_not_state(self):
+        graders = sorted(self.EVALS.glob("*/graders/*.md"))
+        self.assertTrue(graders)
+        for grader in graders:
+            with self.subTest(str(grader.relative_to(self.EVALS))):
+                self.assertNotIn("that question", self.text(grader))
+
+    def test_the_short_chapter_grader_lists_the_chapter_points(self):
+        text = self.text(self.EVALS / "deck-pauses-for-review/graders/07-the-short-chapter-is-not-padded.md")
+        for number in range(1, 7):
+            with self.subTest(point=number):
+                self.assertIn(f"({number})", text)
+        self.assertIn("joins points 3 and 4", text)
+
+
 class CliTests(unittest.TestCase):
     def run_cli(self, *args):
         return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True)
