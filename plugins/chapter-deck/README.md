@@ -1,11 +1,16 @@
 # chapter-deck
 
-A Claude Code plugin that turns one book chapter into a slide deck of its **main concepts**, written
+A Claude Code plugin that turns one book chapter into a slide deck with a slide for **each of its ideas**, written
 for readers whose first language is not English. It can also make a quiz of the chapter that works offline, and
 hands-on labs, or written exercises for a chapter without code.
 
-- **Concept slides**: the chapter's big idea, then 3–7 concepts, each with a one-sentence claim,
-  short bullet points, and an example from the chapter.
+- **Concept slides**: the chapter's big idea, then one slide for each idea that the author explains or argues
+  for, each with a one-sentence claim, short bullet points, and an example from the chapter. There is no upper
+  limit, so a long chapter gets more slides than a short one. With more than 10 concepts, the roadmap continues
+  on more slides.
+- **Coverage check**: while it reads, Claude lists the chapter's ideas, and the checker says which of them no
+  slide covers. The checker looks only for the words of the list on the slides. It can't tell if the list is
+  complete, or if a slide explains an idea well, so look through the deck with your chapter in mind.
 - **Jargon buster**: a side box on each concept slide that explains that slide's technical terms in
   plain English, sometimes with an everyday comparison. The first use of each term on the slide is
   underlined.
@@ -192,7 +197,8 @@ Claude reads the whole chapter and writes the content as a JSON spec (see
 (Python 3.11+, standard library only) checks the spec and renders the deck. Keeping layout in code
 makes every deck look the same. If a slide is full, its text gets a little smaller so that it fits, but
 never too small to read. If it still doesn't fit, the slide says so, and you can ask Claude to shorten it.
-The checker warns about crowded slides, text that won't fit, and terms defined twice.
+The checker warns about crowded slides, text that won't fit, terms defined twice, and listed ideas that no
+slide covers.
 
 You can run the renderer yourself:
 

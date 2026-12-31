@@ -5,7 +5,7 @@
 [![CI](https://github.com/samirinux/chapter-deck/actions/workflows/ci.yml/badge.svg)](https://github.com/samirinux/chapter-deck/actions/workflows/ci.yml)
 
 A Claude Code plugin marketplace with one plugin, [`chapter-deck`](plugins/chapter-deck/README.md).
-It summarises a book chapter's main concepts as a slide deck for non-native English readers, with
+It summarises a book chapter as a slide deck, with a slide for each of its ideas, for non-native English readers, with
 **Jargon buster** side boxes. It can also make flip cards of the chapter's phrasal verbs and idioms. It can also make a quiz page of
 True/False, multiple-choice and "Select all that apply" questions that works offline, also on a phone. It can also
 make hands-on labs: guided demos, exercises or both, with a check that you run, and written exercises for a chapter
@@ -42,7 +42,8 @@ the labs accept), and both validations with `--strict` using the latest Claude C
 
 `tests/test_deck_layout.py` opens a rendered deck in headless Chrome, in a large window, in a small window and
 with the print styles. It checks that no text covers the footer, that hidden text is always announced, and that
-the letters stay big enough to read. Without Chrome or Chromium, those tests are skipped. GitHub's Ubuntu
+the letters stay big enough to read. It also opens a deck of 20 full concepts with long titles, 7 connections and
+7 takeaways, and checks that nothing in it is hidden. Without Chrome or Chromium, those tests are skipped. GitHub's Ubuntu
 runners include Chrome, so CI runs them.
 
 `tests/test_web_pages.py` checks `references/web-pages.md`, the instructions for reading a chapter from
@@ -105,7 +106,8 @@ use the installed skill, which may be an older copy.
 | E, reader app | `https://futurepress.github.io/epub.js/examples/spreads.html`, chapter 1 | It stops and asks for a file or pasted text. It doesn't turn pages or read the frame in another way. |
 
 `tests/evals/` checks how Claude behaves with the skills, for example that `practice-chapter` makes a quiz without giving
-away an answer, changes one question when asked, and leaves the files of old chat sessions alone, that `summarize-chapter` asks for a review and applies changes to the deck spec, and that `phrases-chapter` makes cards of the chapter's English and not of its ideas, that an old deck's change offers cards
+away an answer, changes one question when asked, and leaves the files of old chat sessions alone, that `summarize-chapter` asks for a review and applies changes to the deck spec, gives a long chapter a slide for each idea
+(`deck-long-chapter`) and does not pad a short one, and that `phrases-chapter` makes cards of the chapter's English and not of its ideas, that an old deck's change offers cards
 without making them, that `lab-chapter` asks what the reader wants, shows a plan and stops, changes the plan when asked, builds and verifies the
 labs (also pairs with a capstone) only after approval, and plans written exercises for a chapter without code. Each
 case is one user turn, and any earlier state (such as a deck from a previous round) comes from the case's
