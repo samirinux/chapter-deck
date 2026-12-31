@@ -89,7 +89,8 @@ def long_chapter(count: int) -> dict:
     """A deck of `count` full concepts with long titles, and the most connections and takeaways."""
     concepts = []
     for n in range(1, count + 1):
-        c = concept(f"{n}. Why a larger cache does not always answer more requests",
+        # At most 7 words, as the skill asks, and still two lines in the heading and in the roadmap.
+        c = concept(f"{n}. Why distributed transaction coordinators sometimes disagree",
                     points=165, summary=160, example=175, why=140, terms=4, definition=125, analogy=50)
         for k, term in enumerate(c["jargon"]):
             term["term"] = f"term {n}.{k}"
@@ -100,14 +101,18 @@ def long_chapter(count: int) -> dict:
 RUNS = {"large": ("1600,1000",), "small": ("800,600",), "print": ("1300,840", True)}
 
 
-def measure_runs(spec: dict) -> dict[str, dict]:
+# The fonts of a Linux computer are often this wide. Verdana is, and so is DejaVu Sans.
+WIDE_FONT = 'Verdana,"DejaVu Sans",sans-serif'
+
+
+def measure_runs(spec: dict, runs: dict = RUNS) -> dict[str, dict]:
     """Measure `spec` in every run."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, ThreadPoolExecutor() as pool:
-        started = {name: pool.submit(measure, spec, Path(d) / name, *run) for name, run in RUNS.items()}
+        started = {name: pool.submit(measure, spec, Path(d) / name, *run) for name, run in runs.items()}
         return {name: job.result() for name, job in started.items()}
 
 
-def measure(spec: dict, folder: Path, window: str, paper: bool = False) -> dict[str, dict]:
+def measure(spec: dict, folder: Path, window: str, paper: bool = False, font: str = "") -> dict[str, dict]:
     """Render `spec`, open it in a window of this size, and return each slide's measurements by its label."""
     folder.mkdir()
     (folder / "deck.json").write_text(json.dumps(spec), encoding="utf-8")
@@ -115,6 +120,9 @@ def measure(spec: dict, folder: Path, window: str, paper: bool = False) -> dict[
     page = (folder / "deck.html").read_text(encoding="utf-8").replace("</body>", PROBE)
     if paper:
         page = page.replace("@media print{", "@media all{")
+    if font:
+        page, changed = re.subn(r"(html,body\{[^}]*font-family:)[^;}]+", lambda m: m[1] + font, page)
+        assert changed == 1, "the deck's font rule was not found"
     (folder / "deck.html").write_text(page, encoding="utf-8")
     done = subprocess.run(
         [CHROME, "--headless=new", "--no-first-run", f"--user-data-dir={folder / 'profile'}",
@@ -187,7 +195,7 @@ class DeckLayoutTests(unittest.TestCase):
 class LongChapterLayoutTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.runs = measure_runs(long_chapter(20))
+        cls.runs = measure_runs(long_chapter(20), RUNS | {"wide font": ("1600,1000", False, WIDE_FONT)})
 
     def test_twenty_concepts_hide_nothing(self):
         for run, rows in self.runs.items():
