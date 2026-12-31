@@ -57,7 +57,7 @@ makes **labs**:
   starter (it must fail), so a lab can't be broken or already solved. It also makes each change of a guided lab, and
   checks that you will see what the lab says. Written exercises have nothing to run, so only Claude reads them again.
 
-The plugin also has a fourth skill, **phrases-chapter**, for the English of a chapter rather than its ideas. It turns
+The plugin also has a fourth skill, **flashcard-chapter**, for the English of a chapter rather than its ideas. It turns
 the chapter's phrasal verbs and idioms into flip cards, one page per chapter:
 
 - **The front** has the expression. **The back** has its meaning in simple English, the sentence where the chapter
@@ -133,8 +133,10 @@ them.
 To make flip cards of a chapter's phrasal verbs and idioms:
 
 ```
-/chapter-deck:phrases-chapter path/to/book.pdf 4
+/chapter-deck:flashcard-chapter path/to/book.pdf 4
 ```
+
+Before version 0.11.0 this command was `/chapter-deck:phrases-chapter`, which no longer works.
 
 Claude saves the cards in `chapter-cards/` in the current directory: `<book>-ch04.cards.json` is the spec, and
 `<book>-ch04.html` is the page. Open the page in a browser.
@@ -216,11 +218,11 @@ chapter. The `--source` of all three checking scripts can be a Markdown, text, H
 Word (`.docx`) file. In HTML and Word files, the words are compared, not the markup.
 
 ```bash
-python3 skills/phrases-chapter/scripts/render_cards.py my-chapter.cards.json --check --source my-chapter.md
-python3 skills/phrases-chapter/scripts/render_cards.py my-chapter.cards.json -o my-chapter.html
+python3 skills/flashcard-chapter/scripts/render_cards.py my-chapter.cards.json --check --source my-chapter.md
+python3 skills/flashcard-chapter/scripts/render_cards.py my-chapter.cards.json -o my-chapter.html
 ```
 
-`skills/phrases-chapter/examples/` holds a sample card spec, made from the sample chapter.
+`skills/flashcard-chapter/examples/` holds a sample card spec, made from the sample chapter.
 
 The quiz works the same way. Claude writes a JSON spec (see `skills/practice-chapter/references/quiz-schema.md`),
 and the bundled `scripts/render_quiz.py` (Python 3.11+, standard library only) checks it and renders the page. It
