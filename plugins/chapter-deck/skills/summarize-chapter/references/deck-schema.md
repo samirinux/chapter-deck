@@ -15,7 +15,7 @@ Strings are plain text. Only `**bold**` and `*italic*` are interpreted; everythi
     "pages": "string, optional, e.g. \"pp. 87–112\""
   },
   "big_idea": "string, required: one sentence",
-  "concepts": [                         // required, 1+ (aim for 3–7)
+  "concepts": [                         // required, 1+: one for each main idea, no upper limit
     {
       "title": "string, required",
       "summary": "string, required: one-sentence claim",
@@ -34,10 +34,40 @@ Strings are plain text. Only `**bold**` and `*italic*` are interpreted; everythi
   ],
   "connections": {                      // optional
     "title": "string, optional (default: How the ideas connect)",
-    "points": ["string", "..."]         // required if connections is present
+    "points": ["string", "..."]         // required if connections is present (2–5; up to 7)
   },
-  "takeaways": ["string", "..."]        // required, 1+
+  "takeaways": ["string", "..."],       // required, 1+ (aim for 3–5; up to 7)
+  "chapter_concepts": [                 // optional: every idea of the chapter, checked, never shown
+    {
+      "concept": "string, required: the idea's name",
+      "section": "string, optional: where the chapter has it",
+      "covered_by": "string, optional: exact words from a concept slide"
+    }
+  ]
 }
+```
+
+Write more than 5 connections or takeaways only when the deck has more than 10 concepts.
+
+## Concept coverage
+
+`chapter_concepts` is the list of ideas made while reading the chapter. For each entry, the script
+looks for its `covered_by` words, or for its `concept` name if there is no `covered_by`, in the
+concept slides: title, summary, points, and Jargon buster terms and definitions. One of these texts must
+hold all the words. Case, extra spaces and `**` / `*` don't matter. Only whole words count, and a
+hyphenated word is one word: `live` does not match `time-to-live`. Takeaways, connections, `example`,
+`why_it_matters` and analogies don't count.
+
+An entry that isn't found gets a `warning:`. With a list, the `ok:` line of `--check` says how many
+entries are covered, e.g. `ok: 12 concepts, 20 jargon terms, 15 of 15 listed concepts covered`. The
+script can't tell if the list itself is complete.
+
+```jsonc
+"chapter_concepts": [
+  { "concept": "Eviction policy" },
+  { "concept": "Why size is a bad measure", "section": "Hits and misses",
+    "covered_by": "A large cache full of data nobody asks for" }
+]
 ```
 
 ## Themes
@@ -58,7 +88,8 @@ to shorten it.", on screen and in print. On screen, the full part scrolls. In pr
 ## Slide order produced
 
 1. Title: book, chapter number and title, author, pages.
-2. Big idea and a numbered roadmap of the concepts.
+2. Big idea and a numbered roadmap of the concepts. It holds 10 titles. With more concepts, "Main
+   concepts (continued)" slides follow, with up to 14 titles each.
 3. One slide per concept. Main text on the left, **Jargon buster** box on the right (full width
    when the concept has no jargon). The first use of each jargon term in the slide text is
    underlined.
@@ -71,7 +102,8 @@ to shorten it.", on screen and in print. On screen, the full part scrolls. In pr
 - `error:` the spec can't be rendered (missing required field, wrong type, unknown `type`).
   Exit code 1.
 - `warning:` it renders, but it probably crowds a slide or breaks a content rule (too many points
-  or terms, over-long text, a term defined twice).
+  or terms, more than 7 connections or takeaways, over-long text, a term defined twice, a listed
+  concept that no slide covers).
   Exit code 0. A warning that ends in `does not fit` means that the slide will hide some text: more than
   1,300 characters of main text beside a Jargon buster (1,800 without one), or more than 700 in the box.
 - `note:` information, nothing to fix. Exit code 0. A deck made before version 0.7.0 that has an `appendix` gets one: its phrasal verbs and idioms are no longer shown, and the field stays in the spec.

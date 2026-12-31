@@ -6,6 +6,22 @@
     "chapter_title": "Caching"
   },
   "big_idea": "A cache keeps recent answers close by so a system can answer quickly, but it only helps if you measure it, keep its data fresh, and plan for the moment it is empty.",
+  "chapter_concepts": [
+    { "concept": "What a cache is", "section": "Why remember anything?" },
+    { "concept": "When to cache", "section": "Why remember anything?", "covered_by": "read about 10 times for every write" },
+    { "concept": "Hit ratio", "section": "Hits, misses and the hit ratio" },
+    { "concept": "Size is a bad measure", "section": "Hits, misses and the hit ratio", "covered_by": "not by how big it is" },
+    { "concept": "Cache-aside", "section": "Patterns for filling the cache" },
+    { "concept": "Write-through", "section": "Patterns for filling the cache" },
+    { "concept": "No pattern is best", "section": "Patterns for filling the cache" },
+    { "concept": "Stale", "section": "Keeping data fresh: expiry and invalidation" },
+    { "concept": "TTL", "section": "Keeping data fresh: expiry and invalidation" },
+    { "concept": "Invalidation", "section": "Keeping data fresh: expiry and invalidation" },
+    { "concept": "Eviction policy", "section": "When the cache is full: eviction" },
+    { "concept": "LRU", "section": "When the cache is full: eviction" },
+    { "concept": "Thundering herd", "section": "The thundering herd" },
+    { "concept": "Fixes for a stampede", "section": "The thundering herd", "covered_by": "let only one request rebuild the entry" }
+  ],
   "concepts": [
     {
       "title": "What a cache is, and why it is fast",
