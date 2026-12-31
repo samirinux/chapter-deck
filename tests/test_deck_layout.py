@@ -85,6 +85,28 @@ FULL = {
 }
 
 
+def long_chapter(count: int) -> dict:
+    """A deck of `count` full concepts with long titles, and the most connections and takeaways."""
+    concepts = []
+    for n in range(1, count + 1):
+        c = concept(f"{n}. Why a larger cache does not always answer more requests",
+                    points=165, summary=160, example=175, why=140, terms=4, definition=125, analogy=50)
+        for k, term in enumerate(c["jargon"]):
+            term["term"] = f"term {n}.{k}"
+        concepts.append(c)
+    return FULL | {"concepts": concepts, "connections": {"points": [text(169)] * 7}, "takeaways": [text(169)] * 7}
+
+
+RUNS = {"large": ("1600,1000",), "small": ("800,600",), "print": ("1300,840", True)}
+
+
+def measure_runs(spec: dict) -> dict[str, dict]:
+    """Measure `spec` in every run."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, ThreadPoolExecutor() as pool:
+        started = {name: pool.submit(measure, spec, Path(d) / name, *run) for name, run in RUNS.items()}
+        return {name: job.result() for name, job in started.items()}
+
+
 def measure(spec: dict, folder: Path, window: str, paper: bool = False) -> dict[str, dict]:
     """Render `spec`, open it in a window of this size, and return each slide's measurements by its label."""
     folder.mkdir()
@@ -108,10 +130,7 @@ def measure(spec: dict, folder: Path, window: str, paper: bool = False) -> dict[
 class DeckLayoutTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        runs = {"large": ("1600,1000",), "small": ("800,600",), "print": ("1300,840", True)}
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, ThreadPoolExecutor() as pool:
-            started = {name: pool.submit(measure, FULL, Path(d) / name, *run) for name, run in runs.items()}
-            cls.runs = {name: job.result() for name, job in started.items()}
+        cls.runs = measure_runs(FULL)
 
     def slide(self, title: str, run: str = "large") -> dict:
         [row] = [row for label, row in self.runs[run].items() if label.endswith(f": {title}")]
@@ -162,6 +181,22 @@ class DeckLayoutTests(unittest.TestCase):
         for run in self.runs:
             slide = self.slide("At the limits", run)
             self.assertEqual((slide["note"], slide["hidden"]), ("", 0), run)
+
+
+@unittest.skipUnless(CHROME, "needs Google Chrome or Chromium")
+class LongChapterLayoutTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.runs = measure_runs(long_chapter(20))
+
+    def test_twenty_concepts_hide_nothing(self):
+        for run, rows in self.runs.items():
+            # The title, two roadmap slides, 20 concepts, the connections and the takeaways.
+            self.assertEqual(len(rows), 25, run)
+            for label, row in rows.items():
+                with self.subTest(f"{run} window, {label}"):
+                    self.assertEqual((row["note"], row["hidden"]), ("", 0))
+                    self.assertLessEqual(row["over"], 0)
 
 
 if __name__ == "__main__":

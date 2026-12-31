@@ -195,10 +195,20 @@ class ValidatorErrorTests(unittest.TestCase):
             s["concepts"] = value
             self.assertIn("concepts: required non-empty list", self.errors(s), value)
 
-    def test_nine_concepts_warn(self):
-        s = minimal()
-        s["concepts"] = [copy.deepcopy(s["concepts"][0]) for _ in range(9)]
-        self.assertIn("concepts: 9 concepts", self.warnings(s))
+    def test_a_long_chapter_may_have_any_number_of_concepts(self):
+        for count in (9, 30):
+            s = minimal()
+            s["concepts"] = [copy.deepcopy(s["concepts"][0]) for _ in range(count)]
+            self.assertEqual(self.warnings(s), "", count)
+
+    def test_more_than_seven_takeaways_or_connections_warn(self):
+        for count, warned in ((7, False), (8, True)):
+            s = minimal()
+            s["takeaways"] = ["t"] * count
+            s["connections"] = {"points": ["p"] * count}
+            got = self.warnings(s)
+            for needle in (f"takeaways: {count} points", f"connections.points: {count} points"):
+                self.assertEqual(needle in got, warned, (needle, got))
 
     def test_a_concept_must_be_an_object(self):
         s = minimal()
@@ -257,6 +267,139 @@ class ValidatorErrorTests(unittest.TestCase):
         s = minimal()
         s["theme"] = "neon"
         self.assertIn("theme: must be one of dark, light (got 'neon')", self.errors(s))
+
+
+class CoverageTests(unittest.TestCase):
+    """`chapter_concepts` lists the ideas of the chapter, and --check says which have no slide."""
+
+    def deck(self, chapter_concepts) -> dict:
+        s = minimal() | {"chapter_concepts": chapter_concepts}
+        s["concepts"] = [{
+            "title": "Eviction policy",
+            "summary": "A cache stores **recent** answers.",
+            "points": ["Use a *time-to-live* for each entry.", "A lookup takes O(1) time."],
+            "example": "The chapter shows a warm start.",
+            "why_it_matters": "It prevents a slow morning.",
+            "jargon": [{"term": "LRU", "definition": "Least recently used entry.", "analogy": "an old shelf"}],
+        }]
+        s["connections"] = {"points": ["The next idea is a hot key."]}
+        s["takeaways"] = ["Plan for a cold start."]
+        return s
+
+    def warnings(self, *entries) -> list[str]:
+        report = rd.validate(self.deck(list(entries)))[1]
+        self.assertEqual(report.errors, [])
+        return report.warnings
+
+    def only_warning(self, *entries) -> str:
+        warnings = self.warnings(*entries)
+        self.assertEqual(len(warnings), 1, warnings)
+        return warnings[0]
+
+    def test_the_title_summary_bullets_terms_and_definitions_cover_a_concept(self):
+        for where, name in (("title", "Eviction policy"), ("summary", "cache stores"), ("bullet", "lookup takes"),
+                            ("term", "LRU"), ("definition", "least recently used")):
+            with self.subTest(where):
+                self.assertEqual(self.warnings({"concept": name}), [])
+
+    def test_case_extra_spaces_and_emphasis_are_ignored(self):
+        for name in ("EVICTION   Policy", "stores recent answers", "a time-to-live for each", "stores *recent*",
+                     "takes O(1) time"):
+            with self.subTest(name):
+                self.assertEqual(self.warnings({"concept": name}), [])
+
+    def test_covered_by_gives_the_words_of_the_slide(self):
+        entry = {"concept": "Why size is a bad measure", "section": "Hits and misses",
+                 "covered_by": "stores **recent**  answers"}
+        self.assertEqual(self.warnings(entry), [])
+
+    def test_an_uncovered_concept_is_named(self):
+        warning = self.only_warning({"concept": "LRU"}, {"concept": "Thundering herd"})
+        for needle in ("chapter_concepts[1]", "'Thundering herd'", "not covered"):
+            self.assertIn(needle, warning)
+
+    def test_covered_by_must_be_on_a_slide_even_if_the_name_is(self):
+        warning = self.only_warning({"concept": "Eviction policy", "covered_by": "removes the oldest entry"})
+        self.assertIn("'Eviction policy'", warning)
+        self.assertIn("'removes the oldest entry'", warning)
+
+    def test_part_of_a_word_does_not_count(self):
+        for name in ("cach", "answer", "live", "victio"):
+            with self.subTest(name):
+                self.assertEqual(len(self.warnings({"concept": name})), 1)
+
+    def test_words_of_two_texts_do_not_join(self):
+        self.assertEqual(len(self.warnings({"concept": "recent answers. Use a"})), 1)
+
+    def test_other_parts_of_the_deck_do_not_count(self):
+        for where, name in (("takeaways", "cold start"), ("connections", "hot key"), ("example", "warm start"),
+                            ("why it matters", "slow morning"), ("analogy", "old shelf")):
+            with self.subTest(where):
+                self.assertEqual(len(self.warnings({"concept": name})), 1)
+
+    def test_wrong_types_are_errors(self):
+        for value, message in (
+            ("x", "chapter_concepts: must be a list"),
+            (["x"], "chapter_concepts[0]: must be an object"),
+            ([{}], "chapter_concepts[0].concept: required non-empty string"),
+            ([{"concept": 5}], "chapter_concepts[0].concept: required non-empty string"),
+            ([{"concept": "LRU", "section": 5}], "chapter_concepts[0].section: must be a string if present"),
+            ([{"concept": "LRU", "covered_by": 5}], "chapter_concepts[0].covered_by: must be a string if present"),
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(rd.validate(self.deck(value))[1].errors, [message])
+
+    def test_a_missing_or_empty_list_gets_no_message(self):
+        for spec in (minimal(), self.deck(None), self.deck([])):
+            report = rd.validate(spec)[1]
+            self.assertEqual((report.errors, report.warnings, report.notes), ([], [], []))
+
+    def test_check_counts_the_covered_concepts(self):
+        for entries, ending, warned in (
+            (None, "", False),
+            ([{"concept": "LRU"}], ", 1 of 1 listed concepts covered", False),
+            ([{"concept": "LRU"}, {"concept": "Thundering herd"}], ", 1 of 2 listed concepts covered", True),
+        ):
+            with self.subTest(ending=ending), tempfile.TemporaryDirectory() as d:
+                p = Path(d) / "x.deck.json"
+                p.write_text(json.dumps(self.deck(entries)))
+                r = subprocess.run([sys.executable, str(SCRIPT), str(p), "--check"], capture_output=True, text=True)
+                self.assertEqual((r.returncode, r.stdout.strip()), (0, f"ok: 1 concepts, 1 jargon terms{ending}"))
+                self.assertEqual("Thundering herd" in r.stderr, warned, r.stderr)
+
+    def test_the_sample_lists_its_concepts_and_covers_them_all(self):
+        sample = json.loads(SAMPLE.read_text())
+        listed = sample.get("chapter_concepts", [])
+        self.assertGreaterEqual(len(listed), len(sample["concepts"]))
+        self.assertEqual(rd.validate(sample)[1].warnings, [])
+
+
+class RoadmapTests(unittest.TestCase):
+    """The roadmap of a long chapter continues on more slides: 10 titles, then 14 on each."""
+
+    def page(self, count: int) -> str:
+        s = minimal()
+        s["concepts"] = [{"title": f"Idea {n}", "summary": "S", "points": ["p"]} for n in range(1, count + 1)]
+        norm, report = rd.validate(s)
+        self.assertEqual(report.errors, [])
+        return rd.render(norm)
+
+    def test_each_title_appears_once_and_the_numbers_continue(self):
+        for count, sizes in ((10, [10]), (11, [10, 1]), (24, [10, 14]), (25, [10, 14, 1])):
+            with self.subTest(count):
+                lists = re.findall(r'<ol class="roadmap">(.*?)</ol>', self.page(count))
+                items = [re.findall(r'<span class="n">(\d+)</span><span>(.*?)</span>', one) for one in lists]
+                self.assertEqual([len(one) for one in items], sizes)
+                self.assertEqual([item for one in items for item in one],
+                                 [(str(n), f"Idea {n}") for n in range(1, count + 1)])
+
+    def test_the_extra_slides_come_before_the_first_concept_and_have_their_own_names(self):
+        labels = re.findall(r'<section class="slide[^"]*" aria-label="([^"]+)"', self.page(25))
+        self.assertEqual(labels[1], "Big idea and roadmap")
+        for label in labels[2:4]:
+            self.assertTrue(label.startswith("Main concepts (continued)"), label)
+        self.assertEqual(labels[4], "Concept 1: Idea 1")
+        self.assertEqual(len(labels), len(set(labels)))
 
 
 class OldDeckTests(unittest.TestCase):
@@ -409,6 +552,19 @@ class SkillDocTests(unittest.TestCase):
         for needle in ("appendix", "note:", "Leave the field in the spec", "/chapter-deck:phrases-chapter",
                        "only if the reader asks"):
             self.assertIn(needle, rule)
+
+    def test_there_is_no_upper_limit_on_concepts(self):
+        for name in ("SKILL.md", "references/deck-schema.md"):
+            text = " ".join(self.read(name).split())
+            for gone in ("3–7", "3-7", "eighth concept"):
+                with self.subTest(name, gone=gone):
+                    self.assertNotIn(gone, text)
+
+    def test_they_describe_the_concept_list(self):
+        for name in ("SKILL.md", "references/deck-schema.md"):
+            for needle in ("chapter_concepts", "covered_by"):
+                with self.subTest(name, needle=needle):
+                    self.assertIn(needle, self.read(name))
 
     def test_the_schema_has_no_appendix_field(self):
         schema = self.read("references/deck-schema.md")
