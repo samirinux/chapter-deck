@@ -417,7 +417,7 @@ class OldDeckTests(unittest.TestCase):
         [note] = report.notes
         self.assertTrue(note.startswith("appendix: this deck was made before version 0.7.0."), note)
         for needle in ("Its 2 phrasal verbs and idioms", "no longer shown", "Leave the field in the spec",
-                       "/chapter-deck:phrases-chapter"):
+                       "/chapter-deck:flashcard-chapter"):
             self.assertIn(needle, note)
         self.assertEqual(rd.render(norm), rd.render(rd.validate(minimal())[0]))
 
@@ -576,7 +576,7 @@ class SkillDocTests(unittest.TestCase):
     def test_it_says_what_to_do_with_an_old_deck(self):
         skill = " ".join(self.read("SKILL.md").split())
         [rule] = re.findall(r"\*\*A deck made before version 0\.7\.0\*\*.*?(?= - |$| 3\. )", skill)
-        for needle in ("appendix", "note:", "Leave the field in the spec", "/chapter-deck:phrases-chapter",
+        for needle in ("appendix", "note:", "Leave the field in the spec", "/chapter-deck:flashcard-chapter",
                        "only if the reader asks"):
             self.assertIn(needle, rule)
 

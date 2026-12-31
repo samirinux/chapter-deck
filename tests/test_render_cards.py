@@ -1,4 +1,4 @@
-"""Tests for plugins/chapter-deck/skills/phrases-chapter."""
+"""Tests for plugins/chapter-deck/skills/flashcard-chapter."""
 
 import contextlib
 import importlib.util
@@ -13,7 +13,7 @@ import zipfile
 from pathlib import Path
 
 SKILLS = Path(__file__).resolve().parents[1] / "plugins/chapter-deck/skills"
-SKILL = SKILLS / "phrases-chapter"
+SKILL = SKILLS / "flashcard-chapter"
 SCRIPT = SKILL / "scripts/render_cards.py"
 SAMPLE = SKILL / "examples/sample-cards.json"
 CHAPTER = SKILLS / "summarize-chapter/examples/sample-chapter.md"
@@ -420,11 +420,11 @@ class SkillDocTests(unittest.TestCase):
 
     def test_frontmatter(self):
         text = self.frontmatter(SKILL / "SKILL.md")
-        self.assertRegex(text, r"(^|\n)name: phrases-chapter\n")
+        self.assertRegex(text, r"(^|\n)name: flashcard-chapter\n")
         self.assertIn("argument-hint:", text)
 
     def test_the_description_is_short_and_points_to_the_other_skills(self):
-        description = self.description("phrases-chapter")
+        description = self.description("flashcard-chapter")
         self.assertLess(len(description), 1536)
         self.assertNotRegex(description, r"[<>]")
         for needle in ("practice-chapter", "summarize-chapter"):
@@ -433,7 +433,7 @@ class SkillDocTests(unittest.TestCase):
     def test_the_other_skills_point_here(self):
         for skill in ("summarize-chapter", "practice-chapter"):
             description = self.description(skill)
-            self.assertIn("phrases-chapter", description, skill)
+            self.assertIn("flashcard-chapter", description, skill)
             self.assertLess(len(description), 1536, skill)
         self.assertNotIn("appendix", self.description("summarize-chapter"))
 
@@ -462,14 +462,27 @@ class SkillDocTests(unittest.TestCase):
             self.assertIn(f'"{field}"', schema)
 
 
-class EvalPhrasesCaseTests(unittest.TestCase):
-    def test_every_phrases_case_is_complete(self):
-        cases = sorted(EVALS.glob("phrases-*"))
+class EvalFlashcardCaseTests(unittest.TestCase):
+    def test_every_flashcard_case_is_complete(self):
+        cases = sorted(EVALS.glob("flashcard-*"))
         self.assertEqual(len(cases), 2)
         for case in cases:
             for name in ("case.yaml", "prompt.md", "place-files.sh"):
                 self.assertTrue((case / name).exists(), f"{case.name}/{name}")
             self.assertTrue(list((case / "graders").glob("*.md")), case.name)
+
+    def test_every_skill_grader_names_a_skill_that_exists(self):
+        # A grader with `max: 0` passes when its pattern names no skill at all, so it would check nothing.
+        calls = [json.dumps({"skill": f"chapter-deck:{path.parent.name}"}) for path in SKILLS.glob("*/SKILL.md")]
+        checked = 0
+        for grader in sorted(EVALS.glob("*/graders/*.md")):
+            head = grader.read_text("utf-8").split("---")[1]
+            if not re.search(r"^tool: Skill$", head, re.M):
+                continue
+            [pattern] = re.findall(r"^input_match: '(.*)'$", head, re.M)
+            self.assertTrue(any(re.search(pattern, call) for call in calls), f"{grader.parents[1].name}/{grader.name}")
+            checked += 1
+        self.assertTrue(checked)
 
 
 if __name__ == "__main__":

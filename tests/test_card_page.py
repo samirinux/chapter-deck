@@ -17,7 +17,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-SKILL = Path(__file__).resolve().parents[1] / "plugins/chapter-deck/skills/phrases-chapter"
+SKILL = Path(__file__).resolve().parents[1] / "plugins/chapter-deck/skills/flashcard-chapter"
 SCRIPT = SKILL / "scripts/render_cards.py"
 MAC_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 CHROME = next(filter(None, map(shutil.which, (
