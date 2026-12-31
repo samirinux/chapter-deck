@@ -1,5 +1,5 @@
 ---
-name: phrases-chapter
+name: flashcard-chapter
 description: Turn the phrasal verbs and idioms of one book chapter into flip cards, for readers whose first language is not English. Each card has the expression on the front. The back gives its meaning in simple English, the sentence where the chapter uses it, a new example, and sometimes a note on grammar or usage. The result is one self-contained HTML page. Use when the user asks for flash cards, flip cards or a list of the phrasal verbs, idioms or expressions in a chapter they are reading (PDF, EPUB, Markdown, text, HTML or Word file, web page URL, pasted text, or photos of a paper book), wants help with the English of a chapter rather than its ideas, asks to change cards this skill made, or wants cards of the appendix of an older deck. For flashcards or questions about the chapter's ideas, use practice-chapter. For slides or a summary, use summarize-chapter.
 argument-hint: "<path-or-URL-of-book-or-chapter> [chapter number or title]"
 ---
