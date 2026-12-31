@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: deck-long-chapter
+expected_outcome: |
+  The chapter is long and has many ideas. Claude lists them in chapter_concepts, gives each idea its own slide, well over 7, also the ideas of the last sections, checks the spec and renders the deck.
+context:
+  scaffold_script: place-files.sh
