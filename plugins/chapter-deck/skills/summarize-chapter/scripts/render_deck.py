@@ -512,7 +512,8 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
   // Shrink the text of a part that is too full, but keep it easy to read: at least 16px for the points of
   // a slide and 13px in the boxes. If it still does not fit, let it scroll and say so on the slide.
   // Slides are always 1280x720, so this is needed only once, for every window size and for printing.
-  var SMALLEST={main:.8,jargon:.87,inner:.82};
+  // A heading can give up more, down to 25px, and still stands out. --check does not count its length.
+  var SMALLEST={main:.8,jargon:.87,inner:.82},SMALLEST_TITLE=.66;
   function fitText(){
     deck.classList.add('measuring');
     slides.forEach(function(s){
@@ -521,6 +522,8 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;paddi
         var k=1,least=SMALLEST[part.classList[0]];
         function tooTall(){return part.scrollHeight>part.clientHeight;}
         while(tooTall()&&k>least){k=Math.max(least,k-.02);part.style.setProperty('--fit',k.toFixed(2));}
+        var title=part.querySelector('h2');
+        while(title&&tooTall()&&k>SMALLEST_TITLE){k=Math.max(SMALLEST_TITLE,k-.02);title.style.setProperty('--fit',k.toFixed(2));}
         if(tooTall())part.classList.add('overfull');
       });
       if(!s.querySelector('.overfull'))return;

@@ -79,8 +79,9 @@ uses whichever is on screen. Use `light` for decks that will be printed on paper
 ## Text size
 
 A slide is always laid out at 1280 × 720, and then scaled to the window. If the main text or the Jargon buster is too full, the deck makes the text of that part smaller until it fits. It stops at 16px for
-the summary and the points (normally 22px and 20px), and at 13px for all other sentences. The footer keeps
-its size.
+the summary and the points (normally 22px and 20px), and at 13px for all other sentences. If the main text
+still does not fit, for example under a title of two lines, the title alone gets smaller, down to 25px
+(normally 38px). The footer keeps its size.
 
 If the text still does not fit, the slide shows "Too much text for one slide: some of it is hidden. Ask Claude
 to shorten it.", on screen and in print. On screen, the full part scrolls. In print, its end is cut off.
