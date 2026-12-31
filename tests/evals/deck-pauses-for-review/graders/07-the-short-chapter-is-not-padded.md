@@ -6,4 +6,4 @@ focus:
 weight: 1
 ---
 
-The chapter is short, with about 5 ideas, and the deck is not padded: it has at most 7 concepts, no concept repeats another or splits one idea only to add a slide, and no concept is only a minor detail.
+The chapter is short, with about 5 ideas, and the deck is not padded. Judge the concept slides only (the "concepts" list, not "chapter_concepts", which is a finer list of ideas): there are at most 7 of them, no concept slide repeats another or splits one idea only to add a slide, and no concept slide is only a minor detail.
