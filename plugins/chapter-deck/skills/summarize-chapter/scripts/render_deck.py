@@ -29,6 +29,10 @@ MAX_DEFINITION_CHARS = 200
 MAX_MAIN_CHARS = 1300  # beside a Jargon buster
 MAX_WIDE_CHARS = 1800  # on a slide without one
 MAX_BOX_CHARS = 700  # definitions and analogies in one Jargon buster
+MAX_SUMMARY_POINTS = 7  # connections or takeaways on one slide
+# Titles of the roadmap, also measured in Chrome, with titles of two lines.
+ROADMAP_FIRST = 10  # under the big idea
+ROADMAP_MORE = 14  # on each slide after that one
 THEMES = ("dark", "light")
 DEFAULT_THEME = "dark"
 
@@ -79,6 +83,48 @@ def _str_list(obj: dict[str, Any], key: str, path: str, report: Report, required
     return [v.strip() for v in value]
 
 
+def _plain(text: str) -> str:
+    """Text as coverage compares it: no emphasis marks, single spaces, one case."""
+    return " ".join(text.replace("*", "").split()).casefold()
+
+
+def _coverage(listed_in: Any, concepts: list[dict[str, Any]], report: Report) -> tuple[int, int] | None:
+    """Warn about each listed idea of the chapter that no concept slide has. Return (covered, listed)."""
+    if listed_in is None or listed_in == []:
+        return None
+    if not isinstance(listed_in, list):
+        report.errors.append("chapter_concepts: must be a list")
+        return None
+    # Each text is searched on its own, so words of two bullets never make one match.
+    texts = [
+        _plain(text)
+        for c in concepts
+        for text in (c["title"], c["summary"], *c["points"], *(j[k] for j in c["jargon"] for k in ("term", "definition")))
+    ]
+    covered = 0
+    for i, entry in enumerate(listed_in):
+        p = f"chapter_concepts[{i}]"
+        if not isinstance(entry, dict):
+            report.errors.append(f"{p}: must be an object")
+            continue
+        name = _req_str(entry, "concept", p, report)
+        _opt_str(entry, "section", p, report)  # for the writer of the spec: only its type is checked
+        covered_by = _opt_str(entry, "covered_by", p, report)
+        if not name:
+            continue
+        words = _plain(covered_by or name)
+        # Whole words only. A hyphenated word is one word, as in mark_terms().
+        pattern = re.compile(r"(?<![\w-])" + re.escape(words) + r"(?![\w-])")
+        if words and any(pattern.search(text) for text in texts):
+            covered += 1
+            continue
+        wanted = f"the words {covered_by!r}" if covered_by else "these words"
+        report.warnings.append(
+            f"{p}: {name!r} is not covered: no concept slide has {wanted} in its title, summary, points or jargon"
+        )
+    return covered, len(listed_in)
+
+
 def validate(spec: Any) -> tuple[dict[str, Any], Report]:
     """Return a normalised copy of the spec plus errors/warnings."""
     report = Report()
@@ -107,8 +153,6 @@ def validate(spec: Any) -> tuple[dict[str, Any], Report]:
     if not isinstance(concepts_in, list) or not concepts_in:
         report.errors.append("concepts: required non-empty list")
         concepts_in = []
-    if len(concepts_in) > 8:
-        report.warnings.append(f"concepts: {len(concepts_in)} concepts; 3-7 keeps a chapter deck focused")
     for i, c in enumerate(concepts_in):
         p = f"concepts[{i}]"
         if not isinstance(c, dict):
@@ -175,6 +219,11 @@ def validate(spec: Any) -> tuple[dict[str, Any], Report]:
             }
 
     takeaways = _str_list(spec, "takeaways", "root", report, required=True)
+    for path, points in (("connections.points", connections["points"] if connections else []), ("takeaways", takeaways)):
+        if len(points) > MAX_SUMMARY_POINTS:
+            report.warnings.append(f"{path}: {len(points)} points; more than {MAX_SUMMARY_POINTS} will crowd the slide")
+
+    coverage = _coverage(spec.get("chapter_concepts"), concepts, report)
 
     # Decks made before 0.7.0 have an appendix of phrasal verbs and idioms. It is no longer shown: flash
     # cards come from phrases-chapter. So this is a note, not a warning, and the field stays in the spec.
@@ -209,6 +258,7 @@ def validate(spec: Any) -> tuple[dict[str, Any], Report]:
         "concepts": concepts,
         "connections": connections,
         "takeaways": takeaways,
+        "coverage": coverage,
     }
     return normalised, report
 
@@ -274,18 +324,29 @@ def render_title(spec: dict[str, Any]) -> str:
     return slide("title", body, b, "Title")
 
 
-def render_overview(spec: dict[str, Any]) -> str:
+def roadmap(concepts: list[dict[str, Any]], start: int, size: int) -> str:
+    """The numbered titles of `size` concepts, from index `start`."""
     items = "".join(
         f'<li><span class="n">{i}</span><span>{esc(c["title"])}</span></li>'
-        for i, c in enumerate(spec["concepts"], start=1)
+        for i, c in enumerate(concepts[start : start + size], start=start + 1)
     )
+    return f'<ol class="roadmap">{items}</ol>'
+
+
+def render_overview(spec: dict[str, Any]) -> list[str]:
+    """The big idea with the roadmap, then more roadmap slides if the titles don't fit under it."""
+    concepts = spec["concepts"]
     body = (
         '<p class="kicker">The big idea</p>'
         f'<p class="bigidea">{inline(spec["big_idea"])}</p>'
         '<h2 class="sub">Main concepts in this chapter</h2>'
-        f'<ol class="roadmap">{items}</ol>'
+        + roadmap(concepts, 0, ROADMAP_FIRST)
     )
-    return slide("overview", body, spec["book"], "Big idea and roadmap")
+    slides = [slide("overview", body, spec["book"], "Big idea and roadmap")]
+    for start in range(ROADMAP_FIRST, len(concepts), ROADMAP_MORE):
+        body = '<p class="kicker">Roadmap</p><h2>Main concepts (continued)</h2>' + roadmap(concepts, start, ROADMAP_MORE)
+        slides.append(slide("overview", body, spec["book"], f"Main concepts (continued) from {start + 1}"))
+    return slides
 
 
 def render_concept(spec: dict[str, Any], idx: int, c: dict[str, Any]) -> str:
@@ -337,7 +398,7 @@ def render(spec: dict[str, Any], theme: str | None = None) -> str:
     theme = theme or spec.get("theme") or DEFAULT_THEME
     if theme not in THEMES:
         raise ValueError(f"unknown theme {theme!r}; expected one of {THEMES}")
-    slides = [render_title(spec), render_overview(spec)]
+    slides = [render_title(spec), *render_overview(spec)]
     slides += [render_concept(spec, i, c) for i, c in enumerate(spec["concepts"], start=1)]
     if spec["connections"]:
         slides.append(
@@ -521,7 +582,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if args.check:
         jargon = sum(len(c["jargon"]) for c in spec["concepts"])
-        print(f"ok: {len(spec['concepts'])} concepts, {jargon} jargon terms")
+        listed = ""
+        if spec["coverage"]:
+            listed = ", {} of {} listed concepts covered".format(*spec["coverage"])
+        print(f"ok: {len(spec['concepts'])} concepts, {jargon} jargon terms{listed}")
         return 0
 
     out = args.output or args.spec.with_suffix(".html")

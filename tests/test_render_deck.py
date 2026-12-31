@@ -328,6 +328,9 @@ class CoverageTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(len(self.warnings({"concept": name})), 1)
 
+    def test_a_name_of_only_emphasis_marks_covers_nothing(self):
+        self.only_warning({"concept": "**"})
+
     def test_words_of_two_texts_do_not_join(self):
         self.assertEqual(len(self.warnings({"concept": "recent answers. Use a"})), 1)
 
