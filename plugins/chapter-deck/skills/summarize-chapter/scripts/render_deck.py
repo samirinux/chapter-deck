@@ -226,13 +226,13 @@ def validate(spec: Any) -> tuple[dict[str, Any], Report]:
     coverage = _coverage(spec.get("chapter_concepts"), concepts, report)
 
     # Decks made before 0.7.0 have an appendix of phrasal verbs and idioms. It is no longer shown: flash
-    # cards come from phrases-chapter. So this is a note, not a warning, and the field stays in the spec.
+    # cards come from flashcard-chapter. So this is a note, not a warning, and the field stays in the spec.
     old_appendix = spec.get("appendix")
     if isinstance(old_appendix, list) and old_appendix:
         report.notes.append(
             f"appendix: this deck was made before version 0.7.0. Its {len(old_appendix)} phrasal verbs and idioms "
             "are no longer shown. Leave the field in the spec, and offer the reader flash cards of them "
-            "(/chapter-deck:phrases-chapter)."
+            "(/chapter-deck:flashcard-chapter)."
         )
 
     # Every jargon term should be defined once; repeated definitions waste box space.

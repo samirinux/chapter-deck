@@ -1,6 +1,6 @@
 ---
 name: summarize-chapter
-description: Turn one book chapter into a slide deck with a slide for each idea that it explains, written for non-native English readers. Each concept slide has a "Jargon buster" side box that explains technical terms in plain English. Use when the user asks to summarise, explain, or make slides, a deck, or a presentation from a book chapter (PDF, EPUB, Markdown, text, HTML or Word file, web page URL, or pasted text). Also use when the reader asks to change a deck this skill made. For flash cards of a chapter's phrasal verbs and idioms, use phrases-chapter.
+description: Turn one book chapter into a slide deck with a slide for each idea that it explains, written for non-native English readers. Each concept slide has a "Jargon buster" side box that explains technical terms in plain English. Use when the user asks to summarise, explain, or make slides, a deck, or a presentation from a book chapter (PDF, EPUB, Markdown, text, HTML or Word file, web page URL, or pasted text). Also use when the reader asks to change a deck this skill made. For flash cards of a chapter's phrasal verbs and idioms, use flashcard-chapter.
 argument-hint: "<path-or-URL-of-book-or-chapter> [chapter number or title]"
 ---
 
@@ -156,7 +156,7 @@ When they answer:
      smallest letters that the deck uses. Shorten that slide's text or its Jargon buster, or split the
      concept in two.
    - Repeat Step 4, items 2–4, with the same file names. Then say what changed (one short line per change), ask them to reload the page, and ask the question above again.
-   - **A deck made before version 0.7.0** has an `appendix` of phrasal verbs and idioms, and `--check` prints a `note:` about it. Leave the field in the spec. Say once, in one line, that decks no longer show those expressions, and offer flash cards of them with `/chapter-deck:phrases-chapter`. Make the cards only if the reader asks.
+   - **A deck made before version 0.7.0** has an `appendix` of phrasal verbs and idioms, and `--check` prints a `note:` about it. Leave the field in the spec. Say once, in one line, that decks no longer show those expressions, and offer flash cards of them with `/chapter-deck:flashcard-chapter`. Make the cards only if the reader asks.
 3. Keep going until they approve.
 
 For several chapters, make one deck per chapter, one after another, with the same steps. Finish the
