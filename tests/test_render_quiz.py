@@ -554,7 +554,7 @@ class SkillTests(unittest.TestCase):
         description = self.field("description")
         self.assertLess(len(description), 1536)
         self.assertNotRegex(description, r"[<>]")
-        for needle in ("quiz", "True/False", "multiple-choice", "summarize-chapter", "phrases-chapter",
+        for needle in ("quiz", "True/False", "multiple-choice", "summarize-chapter", "flashcard-chapter",
                        "For hands-on labs or written exercises, use lab-chapter."):
             self.assertIn(needle, description)
         self.assertNotRegex(description.lower(), r"spaced|feynman|recall|reviews are due")
@@ -594,7 +594,7 @@ class SkillTests(unittest.TestCase):
         lab = SKILLS / "lab-chapter"
         for path in (lab / "SKILL.md", lab / "scripts/labs.py", lab / "references/lab-types.md",
                      SKILLS / "summarize-chapter/references/web-pages.md",
-                     SKILLS / "phrases-chapter/scripts/render_cards.py",
+                     SKILLS / "flashcard-chapter/scripts/render_cards.py",
                      PLUGIN / ".claude-plugin/plugin.json", ROOT / ".claude-plugin/marketplace.json"):
             text = " ".join(path.read_text("utf-8").lower().split())
             for gone in ("spaced review", "spaced-repetition", "spaced repetition", "problem bank", "practice.py",

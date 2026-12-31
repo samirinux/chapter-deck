@@ -1,6 +1,6 @@
 {
   "name": "chapter-deck",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Summarise a book chapter as a slide deck with a slide for each of its ideas, for non-native English readers, with a Jargon buster box for technical terms. Make flip cards of the chapter's phrasal verbs and idioms. Test yourself on the chapter with a quiz page of True/False, multiple-choice and select-all-that-apply questions that works offline, also on a phone. Learn by doing with labs: guided demos, exercises or both, in plain files, pytest, Jupyter notebooks or Docker Compose, with a capstone project if you want one, and written exercises for chapters without code.",
   "author": {
     "name": "samirinux"

@@ -111,4 +111,4 @@ to shorten it.", on screen and in print. On screen, the full part scrolls. In pr
 
 ## Older decks
 
-A deck made before version 0.7.0 has an `appendix` list of phrasal verbs and idioms. The renderer no longer shows it, and it prints a `note:` instead of an error, so the deck still renders. Leave the field in the spec. To make flash cards of those expressions, use `/chapter-deck:phrases-chapter`.
+A deck made before version 0.7.0 has an `appendix` list of phrasal verbs and idioms. The renderer no longer shows it, and it prints a `note:` instead of an error, so the deck still renders. Leave the field in the spec. To make flash cards of those expressions, use `/chapter-deck:flashcard-chapter`.
