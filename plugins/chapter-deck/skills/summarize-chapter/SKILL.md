@@ -1,6 +1,6 @@
 ---
 name: summarize-chapter
-description: Turn one book chapter into a slide deck of its main concepts, written for non-native English readers. Each concept slide has a "Jargon buster" side box that explains technical terms in plain English. Use when the user asks to summarise, explain, or make slides, a deck, or a presentation from a book chapter (PDF, EPUB, Markdown, text, HTML or Word file, web page URL, or pasted text). Also use when the reader asks to change a deck this skill made. For flash cards of a chapter's phrasal verbs and idioms, use phrases-chapter.
+description: Turn one book chapter into a slide deck with a slide for each idea that it explains, written for non-native English readers. Each concept slide has a "Jargon buster" side box that explains technical terms in plain English. Use when the user asks to summarise, explain, or make slides, a deck, or a presentation from a book chapter (PDF, EPUB, Markdown, text, HTML or Word file, web page URL, or pasted text). Also use when the reader asks to change a deck this skill made. For flash cards of a chapter's phrasal verbs and idioms, use phrases-chapter.
 argument-hint: "<path-or-URL-of-book-or-chapter> [chapter number or title]"
 ---
 
@@ -30,16 +30,24 @@ more than one.
 
 If the user names a book but gives no text, say that the deck needs the chapter text. Without it, quotes can't be checked against the source. If they still want a deck, build it from general knowledge. Put "Based on general knowledge, not the chapter text" in `book.pages`.
 
-**Read the whole chapter before writing anything.** Don't summarise from the first few pages, and
+**Read the whole chapter before writing any slide.** Don't summarise from the first few pages, and
 don't summarise only the section headings.
+
+**List the ideas while you read.** Go through the chapter section by section, and after each section
+write down every idea that the author explains or argues for there, with the section's name. For a
+PDF, do this after each part of up to 20 pages, before you read the next part. In a long chapter,
+ideas that you don't write down at once are easily lost.
 
 ## Step 1: Find the main concepts
 
 1. Write the **big idea**: one sentence (max ~35 words) that says what the whole chapter argues
    or teaches.
-2. Choose **3–7 main concepts**. A concept is an idea the author explains or argues for, not just a
-   section title. Merge small sections that serve one idea. Split a long section that carries two.
-   Keep the chapter's order unless another order is clearly easier to follow.
+2. Choose the **concepts** from your list: **each idea that the author explains or argues for gets a
+   slide**. A concept is an idea, not just a section title. Merge small sections that serve one idea.
+   Split a long section that carries two. A minor term or detail is not a concept: put it in a bullet
+   or a Jargon buster. There is no upper limit, so a long chapter gets more slides than a short one.
+   Never split one idea just to add slides. Keep the chapter's order unless another order is clearly
+   easier to follow.
 3. For each concept collect:
    - `title`: 2–7 words.
    - `summary`: one sentence stating the concept's claim (not "This section discusses…").
@@ -56,6 +64,12 @@ don't summarise only the section headings.
 4. Optional `connections`: 2–5 bullets on how the concepts relate. Use this when the chapter builds
    an argument step by step.
 5. `takeaways`: 3–5 bullets a reader should remember a week later.
+
+   With more than 10 concepts, `connections` and `takeaways` may each have up to 7 bullets.
+6. `chapter_concepts`: your list of ideas, so that the script can check that each one has a slide.
+   One entry per idea: `concept` (its name), `section`, and `covered_by` if the slide says it in other
+   words. `covered_by` holds exact words from that slide's title, summary, points or Jargon buster.
+   Without it, the name itself must be there. An idea that you put in a bullet stays in the list.
 
 ## Step 2: Jargon buster (per concept slide)
 
@@ -100,11 +114,15 @@ Apply this to **all** slide text: summaries, points, definitions and takeaways.
 2. Validate, using the `scripts/render_deck.py` file in this skill's base directory:
    `python3 <skill-dir>/scripts/render_deck.py <spec>.deck.json --check`
    Fix every `error`. Treat `warning`s as fixes too, unless you have a clear reason to keep them.
+   For a concept that is `not covered`, add it to a slide, or give it a slide. Set `covered_by` only
+   to words that really explain it, never just to silence the warning.
 3. Render: `python3 <skill-dir>/scripts/render_deck.py <spec>.deck.json -o <same name>.html`
    The deck uses the **dark** theme by default. If the user asks for a light or printer-friendly
    deck, add `--theme light`, or set `"theme": "light"` in the spec so a re-render keeps it.
 4. Self-review before reporting:
-   - [ ] Big idea plus 3–7 concepts cover the whole chapter, not just its start.
+   - [ ] Compare `chapter_concepts` with the chapter, section by section: every idea is listed, from
+     the last sections too. The script only checks what is in the list. It can't tell if the list is
+     complete.
    - [ ] Every technical term on a slide is either in a Jargon buster or explained in place.
    - [ ] No definition uses an unexplained technical word.
    - [ ] Every quote on a slide really appears in the chapter text (Grep the source if you can; for a URL, run the quote check in `references/web-pages.md`). In an HTML or Word file, tags can split a sentence: if Grep finds nothing, compare with the words you read before you change a quote.
@@ -129,8 +147,11 @@ When they answer:
    - Keep the rules of Steps 1–3. A new concept gets its own Jargon buster. Read the chapter again for anything new, so that quotes stay exact.
      Each term stays defined once: if you remove a slide that defines a term used later, define it on
      the next slide that uses it.
-   - If a request breaks these rules or goes beyond what the renderer does (an eighth concept, a fifth
+   - If a request breaks these rules or goes beyond what the renderer does (a fifth
      term in one box, bigger letters), say so in one sentence and offer the nearest change that works.
+   - Keep `chapter_concepts` true. If the reader removes a slide, also remove the entries that only it
+     covered. If they add a concept, add an entry. A deck without this list was made before it
+     existed: don't add one unless the reader asks.
    - If they say that a slide shows **"Too much text for one slide"**, its text does not fit even in the
      smallest letters that the deck uses. Shorten that slide's text or its Jargon buster, or split the
      concept in two.
