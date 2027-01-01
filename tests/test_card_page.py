@@ -117,7 +117,24 @@ PROBE = r"""<pre id="probe"></pre><script>(function(){
     pick.setBaseAndExtent(part('h2').firstChild,3,part('h2').firstChild,4);click('blankSelected');
     unselect();
   }
+  // The filter buttons. Each run ends on card 1 of all the cards.
+  var filters=[].slice.call(document.querySelectorAll('#filter button'));
+  layout.filters=filters.map(function(b){return b.textContent;});
+  layout.filter=filters.length?getComputedStyle(byId('filter')).display:null;
+  function choose(type){filters.forEach(function(b){if(b.dataset.type===type)b.click();});}
+  function recordFilter(name){record(name,{pressed:filters.filter(function(b){
+    return b.getAttribute('aria-pressed')==='true';}).map(function(b){return b.dataset.type;})});}
+  if(layout.js&&filters.length){
+    key('End');key(' ');choose('idiom');recordFilter('filterKeeps');
+    key('Home');recordFilter('filterHome');key('ArrowLeft');recordFilter('filterAtStart');
+    key('End');key('ArrowRight');recordFilter('filterAtEnd');
+    choose('phrasal verb');recordFilter('filterMoves');
+    choose('');recordFilter('filterAll');
+    var hold=new MouseEvent('mousedown',{bubbles:true,cancelable:true});
+    record('mousedown_filter',{free:filters[1].dispatchEvent(hold)});
+  }
   if(layout.js){key(' ');layout.turnedFaces=measureFaces();}
+  if(layout.js&&filters.length){choose('idiom');layout.idiomFaces=measureFaces();}
   layout.delays=delays;
   byId('probe').textContent=JSON.stringify({steps:steps,layout:layout});
 })();</script></body>"""
@@ -140,11 +157,19 @@ SPEC = {
 }
 
 
+# One card of each type, with a long fact. A page with one type has no filter.
+MIXED = {"book": SPEC["book"], "cards": [
+    {"type": "fact", "question": LONG, "answer": LONG, "in_chapter": LONG, "note": LONG},
+    {"type": "definition", "expression": "time-to-live", "meaning": "A fixed time.", "in_chapter": "a time-to-live"},
+    entry("cut corners", "idiom"), entry("set up", "phrasal verb")]}
+ONE_TYPE = {"book": SPEC["book"], "cards": [entry(f"set up {n}", "phrasal verb") for n in range(5)]}
+
+
 def measure(folder: Path, window: str, hash_: str = "", paper: bool = False, script: bool = True,
-            flags: tuple = ()) -> dict:
-    """Render SPEC, open it in a window of this size, and return what the probe recorded."""
+            flags: tuple = (), spec: dict = SPEC) -> dict:
+    """Render the spec, open it in a window of this size, and return what the probe recorded."""
     folder.mkdir()
-    (folder / "x.cards.json").write_text(json.dumps(SPEC), encoding="utf-8")
+    (folder / "x.cards.json").write_text(json.dumps(spec), encoding="utf-8")
     subprocess.run([sys.executable, str(SCRIPT), str(folder / "x.cards.json")], check=True, capture_output=True)
     page = (folder / "x.html").read_text(encoding="utf-8")
     if not script:
@@ -171,6 +196,8 @@ class CardPageTests(unittest.TestCase):
         runs = {"normal": {"window": "1200,900"}, "third": {"window": "1200,900", "hash_": "#3"},
                 "beyond": {"window": "1200,900", "hash_": "#99"}, "narrow": {"window": "500,800", "hash_": "#3"},
                 "print": {"window": "800,1000", "paper": True}, "noscript": {"window": "1200,900", "script": False},
+                "mixed": {"window": "500,800", "hash_": "#4", "spec": MIXED},
+                "one type": {"window": "1200,900", "spec": ONE_TYPE},
                 "reduced": {"window": "1200,900", "flags": ("--force-prefers-reduced-motion",)}}
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, ThreadPoolExecutor() as pool:
             started = {name: pool.submit(measure, Path(d) / name, **run) for name, run in runs.items()}
@@ -250,7 +277,7 @@ class CardPageTests(unittest.TestCase):
 
     def test_a_mouse_click_on_a_button_does_not_take_the_focus(self):
         # Otherwise Space after a click on "next" would move again instead of turning the card.
-        for button in ("prev", "turn", "next"):
+        for button in ("prev", "turn", "next", "filter"):
             self.assertFalse(self.step(f"mousedown_{button}")["free"], button)
 
     def test_the_address_follows_the_card(self):
@@ -280,7 +307,7 @@ class CardPageTests(unittest.TestCase):
         self.assertEqual(faces["back"]["backface"], "hidden")
 
     def test_no_text_is_cut_off_and_nothing_scrolls_sideways(self):
-        for name in ("third", "narrow", "print", "noscript"):
+        for name in ("third", "narrow", "mixed", "print", "noscript"):
             layout = self.runs[name]["layout"]
             self.assertLessEqual(layout["cut"], 0, name)
             self.assertLessEqual(layout["sideways"], 0, name)
@@ -317,6 +344,33 @@ class CardPageTests(unittest.TestCase):
         self.assertFalse(self.runs["noscript"]["layout"]["js"])
         self.assert_both_sides_of_every_card("noscript")
         self.assertEqual(self.runs["noscript"]["layout"]["nav"], "none")
+
+    def assert_filtered(self, name: str, number: int, count: str, type_: str):
+        step = self.step(name)
+        self.assertEqual((step["shown"], step["count"], step["hash"], step["pressed"], step["facing"]),
+                         ([number], count, f"#{number}", [type_], ["front"]), name)
+
+    def test_the_filter_shows_one_type_and_keeps_the_numbers_of_the_page(self):
+        # Cards 1-3 are phrasal verbs, and 4 and 5 are idioms.
+        self.assert_filtered("filterKeeps", 5, "2 / 2", "idiom")
+        self.assert_filtered("filterHome", 4, "1 / 2", "idiom")
+        self.assert_filtered("filterAtStart", 4, "1 / 2", "idiom")
+        self.assert_filtered("filterAtEnd", 5, "2 / 2", "idiom")
+        self.assert_filtered("filterMoves", 1, "1 / 3", "phrasal verb")
+        self.assert_filtered("filterAll", 1, "1 / 5", "")
+
+    def test_the_filter_has_a_button_for_each_type_on_the_page(self):
+        self.assertEqual(self.runs["normal"]["layout"]["filters"], ["All (5)", "Phrasal verbs (3)", "Idioms (2)"])
+        self.assertEqual(self.runs["mixed"]["layout"]["filters"],
+                         ["All (4)", "Phrasal verbs (1)", "Idioms (1)", "Definitions (1)", "Facts (1)"])
+        self.assertEqual(self.runs["one type"]["layout"]["filters"], [])
+
+    def test_print_shows_only_the_chosen_type_and_no_filter(self):
+        layout = self.runs["print"]["layout"]
+        self.assertEqual((len(layout["turnedFaces"]), len(layout["idiomFaces"]), layout["filter"]), (5, 2, "none"))
+
+    def test_without_the_script_there_is_no_filter(self):
+        self.assertEqual(self.runs["noscript"]["layout"]["filter"], "none")
 
 
 if __name__ == "__main__":
