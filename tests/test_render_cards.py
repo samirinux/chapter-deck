@@ -547,6 +547,11 @@ class SkillDocTests(unittest.TestCase):
         self.assertRegex(text, r"(^|\n)name: flashcard-chapter\n")
         self.assertIn("argument-hint:", text)
 
+    def test_every_description_is_valid_yaml(self):
+        # The values are not quoted, so ": " or " #" breaks the frontmatter. `claude plugin validate` doesn't see it.
+        for path in SKILLS.glob("*/SKILL.md"):
+            self.assertNotRegex(self.description(path.parent.name), r": | #", path.parent.name)
+
     def test_the_description_is_short_and_points_to_the_other_skills(self):
         description = self.description("flashcard-chapter")
         self.assertLess(len(description), 1536)
