@@ -6,7 +6,7 @@
 
 A Claude Code plugin marketplace with one plugin, [`chapter-deck`](plugins/chapter-deck/README.md).
 It summarises a book chapter as a slide deck, with a slide for each of its ideas, for non-native English readers, with
-**Jargon buster** side boxes. It can also make flip cards of the chapter's phrasal verbs and idioms. It can also make a quiz page of
+**Jargon buster** side boxes. It can also make flip cards of the chapter's phrasal verbs, idioms, definitions and facts. It can also make a quiz page of
 True/False, multiple-choice and "Select all that apply" questions that works offline, also on a phone. It can also
 make hands-on labs: guided demos, exercises or both, with a check that you run, and written exercises for a chapter
 without code. It proposes a plan first, and builds the labs when you approve it.
@@ -53,7 +53,8 @@ those tests are skipped.
 
 `tests/test_card_page.py` opens a flip-card page in headless Chrome, the same way, and checks that a card turns with
 Space, Enter or a click, that selecting words doesn't turn it, that the arrows and the address move between cards,
-and that print and a page without JavaScript show both sides. Without Chrome or Chromium, those tests are skipped.
+that the buttons show one type of card at a
+time, and that print and a page without JavaScript show both sides. Without Chrome or Chromium, those tests are skipped.
 The tests select words from JavaScript, so after a change to the click handler, also drag over words and
 double-click one with a real mouse, on both sides of a card.
 
@@ -107,7 +108,7 @@ use the installed skill, which may be an older copy.
 
 `tests/evals/` checks how Claude behaves with the skills, for example that `practice-chapter` makes a quiz without giving
 away an answer, changes one question when asked, and leaves the files of old chat sessions alone, that `summarize-chapter` asks for a review and applies changes to the deck spec, gives a long chapter a slide for each idea
-(`deck-long-chapter`) and does not pad a short one, and that `flashcard-chapter` makes cards of the chapter's English and not of its ideas, that an old deck's change offers cards
+(`deck-long-chapter`) and does not pad a short one, and that `flashcard-chapter` makes the types of card that the request names and asks when it names none, that an old deck's change offers cards
 without making them, that `lab-chapter` asks what the reader wants, shows a plan and stops, changes the plan when asked, builds and verifies the
 labs (also pairs with a capstone) only after approval, and plans written exercises for a chapter without code. Each
 case is one user turn, and any earlier state (such as a deck from a previous round) comes from the case's
