@@ -121,6 +121,50 @@
       "meaning": "At some time in the future; it will certainly happen.",
       "in_chapter": "**sooner or later** the cache will run out of space",
       "example": "**Sooner or later** you will need a new phone."
+    },
+    {
+      "expression": "hit ratio",
+      "type": "definition",
+      "meaning": "The part of all requests that the cache can answer.",
+      "in_chapter": "The share of requests answered by the cache is the **hit ratio**",
+      "example": "If the cache answers 9 of 10 requests, the **hit ratio** is 90%."
+    },
+    {
+      "expression": "stale",
+      "type": "definition",
+      "meaning": "Old and no longer correct, because the original data has changed.",
+      "in_chapter": "The cached copy has become **stale**",
+      "example": "The weather on the page was **stale**: it was from yesterday."
+    },
+    {
+      "expression": "time-to-live (TTL)",
+      "type": "definition",
+      "meaning": "A fixed time after which the cache removes an entry.",
+      "in_chapter": "The first is a **time-to-live** (TTL): each entry is thrown away automatically after a fixed time"
+    },
+    {
+      "expression": "eviction policy",
+      "type": "definition",
+      "meaning": "The rule that says which entry to remove when the cache is full.",
+      "in_chapter": "The rule that decides what to remove is the **eviction policy**"
+    },
+    {
+      "type": "fact",
+      "question": "With a hit ratio of 95%, how many requests reach the database?",
+      "answer": "1 request in 20.",
+      "in_chapter": "A cache with a hit ratio of 95% means only **one request in twenty** reaches the database"
+    },
+    {
+      "type": "fact",
+      "question": "How often must data be read before it is worth caching?",
+      "answer": "About 10 times for every 1 time it is written.",
+      "in_chapter": "if the same data is read **ten times for every one time it is written**, it is a candidate for caching"
+    },
+    {
+      "type": "fact",
+      "question": "What should you look at to judge a cache?",
+      "answer": "Its hit ratio, not its size.",
+      "in_chapter": "Do not judge a cache by its size. Judge it by its **hit ratio**"
     }
   ]
 }

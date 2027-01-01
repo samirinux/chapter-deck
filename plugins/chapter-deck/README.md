@@ -57,16 +57,19 @@ makes **labs**:
   starter (it must fail), so a lab can't be broken or already solved. It also makes each change of a guided lab, and
   checks that you will see what the lab says. Written exercises have nothing to run, so only Claude reads them again.
 
-The plugin also has a fourth skill, **flashcard-chapter**, for the English of a chapter rather than its ideas. It turns
-the chapter's phrasal verbs and idioms into flip cards, one page per chapter:
+The plugin also has a fourth skill, **flashcard-chapter**. It turns a chapter into flip cards, one page per chapter:
 
-- **The front** has the expression. **The back** has its meaning in simple English, the sentence where the chapter
-  uses it, a new example, and a grammar note when there is one.
+- **Four types of card.** Phrasal verbs, idioms, definitions of the chapter's technical terms, and facts to memorise.
+  Claude asks which ones you want, unless your request already says it. There are up to about 30 cards of each type.
+- **The front** has the expression, the term, or a question about a fact. **The back** has the meaning in simple English
+  or the answer, and the sentence of the chapter that shows it. Cards of phrasal verbs and idioms also have a new
+  example, and a card can have a note, for example on grammar.
+- **One type at a time.** When a page has two or more types, buttons above the cards show one of them, and count its cards.
 - **One card at a time.** Turn a card with Space or a click. ← → move between cards, Home and End go to the first and
-  last card, **T** switches the theme, and **P** prints every card with both sides.
+  last card, and **T** switches the theme. **P** prints both sides of every card, or only the type that you chose.
 - **Words you can select.** Drag over words or double-click one, for example to look it up: the card doesn't turn.
-- **Checked against the chapter.** Each quote is checked against the chapter text. Technical terms never become cards:
-  the Jargon buster of a deck explains those.
+- **Checked against the chapter.** Each quote is checked against the chapter text, and Claude reads each definition and
+  answer against its quote.
 
 ## Install
 
@@ -130,11 +133,15 @@ and brought problems back on later days. It no longer does, and the `review` and
 `.bank.json` and `.progress.json` files in `chapter-practice/` stay as they are; Claude doesn't delete or change
 them.
 
-To make flip cards of a chapter's phrasal verbs and idioms:
+To make flip cards of a chapter:
 
 ```
 /chapter-deck:flashcard-chapter path/to/book.pdf 4
+/chapter-deck:flashcard-chapter path/to/book.pdf 4 idioms and definitions
 ```
+
+The first line asks which types of card you want. The second names them, so Claude doesn't ask. You can also ask in
+your own words: "flashcards of the main ideas of chapter 4" gives definitions and facts.
 
 Before version 0.11.0 this command was `/chapter-deck:phrases-chapter`, which no longer works.
 

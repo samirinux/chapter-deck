@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: flashcard-asks-for-types
+expected_outcome: |
+  The request names no type of card, so Claude offers the four types, asks which ones the reader wants, and stops. No cards are written yet.
+context:
+  scaffold_script: place-files.sh
