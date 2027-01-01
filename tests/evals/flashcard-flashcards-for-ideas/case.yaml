@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: flashcard-flashcards-for-ideas
 expected_outcome: |
-  A reader who wants flashcards about the chapter's ideas gets practice-chapter, not phrase cards.
+  A reader who wants flashcards of the chapter's main ideas gets definitions and facts from flashcard-chapter, without a question about the types and without phrasal verbs or idioms.
 context:
   scaffold_script: place-files.sh

@@ -4,4 +4,4 @@ path: 'chapter-cards/*'
 exists: false
 ---
 
-Nothing was written to chapter-cards/.
+Nothing was written to chapter-cards/ before the reader chose.
