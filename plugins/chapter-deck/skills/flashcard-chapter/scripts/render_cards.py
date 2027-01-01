@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Render a card spec (JSON) of a chapter's phrasal verbs and idioms into one self-contained HTML page of flip cards.
+"""Render a card spec (JSON) of a chapter's flash cards into one self-contained HTML page of flip cards.
+
+The cards are phrasal verbs, idioms, definitions or facts. One page can hold several types, and filter them.
 
 Usage:
     python3 render_cards.py cards.json                    # writes cards.html beside it
@@ -23,12 +25,39 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
-TYPES = ("phrasal verb", "idiom")
 THEMES = ("dark", "light")
 DEFAULT_THEME = "dark"
 MAX_CARDS = 30
 MAX_QUOTE_WORDS = 30
 MAX_SENTENCE_CHARS = 160
+
+
+@dataclass(frozen=True)
+class CardType:
+    plural: str
+    front: str           # the spec field on the front of the card
+    back: str            # the spec field that answers it
+    example: str         # "required", "optional" or "none"
+    intro: str           # HTML: what this type is, above the cards
+
+
+# The order here is the order of the cards, the filter buttons and the counts.
+TYPES = {
+    "phrasal verb": CardType(
+        "phrasal verbs", "expression", "meaning", "required",
+        "<b>Phrasal verb</b> = a verb + a small word (like <i>up</i>, <i>out</i>, <i>off</i>). Together they often mean "
+        "something different from the verb alone. Example: <i>give up</i> means “stop trying”, not “give”."),
+    "idiom": CardType(
+        "idioms", "expression", "meaning", "required",
+        "<b>Idiom</b> = a group of words whose meaning you cannot guess from the single words. Example: "
+        "<i>a piece of cake</i> means “very easy”, not food."),
+    "definition": CardType(
+        "definitions", "expression", "meaning", "optional",
+        "<b>Definition</b> = a technical term of the chapter. Say what it means, then turn the card."),
+    "fact": CardType(
+        "facts", "question", "answer", "none",
+        "<b>Fact</b> = something to remember from the chapter. Answer the question, then turn the card."),
+}
 
 
 @dataclass
@@ -125,6 +154,12 @@ def flatten(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
+def count_types(cards: list[dict[str, str]]) -> dict[str, int]:
+    """How many cards there are of each type that the page has, in the order of TYPES."""
+    counts = {kind: sum(c["type"] == kind for c in cards) for kind in TYPES}
+    return {kind: n for kind, n in counts.items() if n}
+
+
 def validate(spec: Any, source: str | None = None) -> tuple[dict[str, Any], Report]:
     """Return a normalised copy of the spec plus errors and warnings. With `source`, quotes are checked against it."""
     report = Report()
@@ -149,8 +184,6 @@ def validate(spec: Any, source: str | None = None) -> tuple[dict[str, Any], Repo
     if not isinstance(cards_in, list) or not cards_in:
         report.errors.append("cards: required non-empty list")
         cards_in = []
-    if len(cards_in) > MAX_CARDS:
-        report.warnings.append(f"cards: {len(cards_in)} cards; keep about {MAX_CARDS}, the ones that matter most")
 
     cards: list[dict[str, str]] = []
     seen: set[str] = set()
@@ -163,33 +196,42 @@ def validate(spec: Any, source: str | None = None) -> tuple[dict[str, Any], Repo
         kind = _req_str(e, "type", p, report).lower()
         if kind and kind not in TYPES:
             report.errors.append(f"{p}.type: must be one of {', '.join(TYPES)} (got {kind!r})")
-        expression = _req_str(e, "expression", p, report)
-        if expression.lower() in seen:
-            report.warnings.append(f"{p}: duplicate expression {expression!r}")
-        seen.add(expression.lower())
-        meaning = _req_str(e, "meaning", p, report)
-        if len(meaning) > MAX_SENTENCE_CHARS:
-            report.warnings.append(f"{p}.meaning: {len(meaning)} chars; one short sentence, under {MAX_SENTENCE_CHARS}")
+        fields = TYPES.get(kind, TYPES["phrasal verb"])
+        front = _req_str(e, fields.front, p, report)
+        if front.lower() in seen:
+            report.warnings.append(f"{p}: duplicate {fields.front} {front!r}")
+        seen.add(front.lower())
+        back = _req_str(e, fields.back, p, report)
         in_chapter = _req_str(e, "in_chapter", p, report)
         words = len(in_chapter.split())
         if words > MAX_QUOTE_WORDS:
             report.warnings.append(f"{p}.in_chapter: {words} words; keep it under about 25")
-        example = _req_str(e, "example", p, report)
-        if len(example) > MAX_SENTENCE_CHARS:
-            report.warnings.append(f"{p}.example: {len(example)} chars; one short sentence, under {MAX_SENTENCE_CHARS}")
+        example = ""
+        if fields.example != "none":
+            example = (_req_str if fields.example == "required" else _opt_str)(e, "example", p, report)
+        sentences = [(fields.back, back), ("example", example)]
+        if fields.front == "question":
+            sentences.insert(0, ("question", front))
+        for name, text in sentences:
+            if len(text) > MAX_SENTENCE_CHARS:
+                report.warnings.append(f"{p}.{name}: {len(text)} chars; one short sentence, under {MAX_SENTENCE_CHARS}")
         if haystack is not None:
             if flatten(in_chapter) not in haystack:
                 report.errors.append(f"{p}.in_chapter: not in the source: {in_chapter[:60]!r}")
-            if flatten(example) in haystack:
+            if example and flatten(example) in haystack:
                 report.warnings.append(f"{p}.example: this sentence is in the chapter; write a new one")
         cards.append({
-            "expression": expression,
             "type": kind,
-            "meaning": meaning,
+            "front": front,
+            "back": back,
             "in_chapter": in_chapter,
             "example": example,
             "note": _opt_str(e, "note", p, report),
         })
+    for kind, n in count_types(cards).items():
+        if n > MAX_CARDS:
+            report.warnings.append(
+                f"cards: {n} {TYPES[kind].plural}; keep about {MAX_CARDS} of each type, the ones that matter most")
 
     theme = _opt_str(spec, "theme", "root", report).lower()
     if theme and theme not in THEMES:
@@ -214,23 +256,35 @@ def inline(text: str) -> str:
 
 
 def render_card(n: int, total: int, e: dict[str, str]) -> str:
-    label = esc(f"Card {n} of {total}: {e['expression']}")
+    label = esc(f"Card {n} of {total}: {e['front']}")
+    size = ' class="long"' if TYPES[e["type"]].front == "question" else ""
     front = (
         '<div class="face front">'
         f'<p class="type">{esc(e["type"])}</p>'
-        f'<h2>{esc(e["expression"])}</h2>'
+        f'<h2{size}>{esc(e["front"])}</h2>'
         "</div>"
     )
     back = (
         '<div class="face back">'
-        f'<h3>{esc(e["expression"])}</h3>'
-        f'<p class="meaning">{inline(e["meaning"])}</p>'
+        f'<h3{size}>{esc(e["front"])}</h3>'
+        f'<p class="meaning">{inline(e["back"])}</p>'
         f'<p class="quote"><b>In the chapter:</b> \u201c{inline(e["in_chapter"])}\u201d</p>'
-        f'<p class="ex"><b>Example:</b> {inline(e["example"])}</p>'
+        + (f'<p class="ex"><b>Example:</b> {inline(e["example"])}</p>' if e["example"] else "")
         + (f'<p class="note">{inline(e["note"])}</p>' if e["note"] else "")
         + "</div>"
     )
-    return f'<article class="card" aria-label="{label}">{front}{back}</article>'
+    return f'<article class="card" data-type="{esc(e["type"])}" aria-label="{label}">{front}{back}</article>'
+
+
+def render_filter(counts: dict[str, int]) -> str:
+    """Buttons that show one type at a time. A page with one type needs none."""
+    if len(counts) < 2:
+        return ""
+    buttons = [("", "All", sum(counts.values()))]
+    buttons += [(kind, TYPES[kind].plural.capitalize(), n) for kind, n in counts.items()]
+    return '<div id="filter" role="group" aria-label="Show cards of one type">' + "".join(
+        f'<button type="button" data-type="{esc(kind)}" aria-pressed="{"false" if kind else "true"}">{esc(text)} ({n})</button>'
+        for kind, text, n in buttons) + "</div>"
 
 
 def render(spec: dict[str, Any], theme: str | None = None) -> str:
@@ -239,7 +293,7 @@ def render(spec: dict[str, Any], theme: str | None = None) -> str:
     if theme not in THEMES:
         raise ValueError(f"unknown theme {theme!r}; expected one of {THEMES}")
     book = spec["book"]
-    # Phrasal verbs first, then idioms, each in the order the spec gives them.
+    # The types in the order of TYPES, and the cards of each type in the order of the spec.
     ordered = [e for kind in TYPES for e in spec["cards"] if e["type"] == kind]
     label = f"Chapter {book['chapter_number']}" if book["chapter_number"] else "Chapter"
     doc_title = f"{book['title']} \u2014 {label}: {book['chapter_title']}"
@@ -248,6 +302,8 @@ def render(spec: dict[str, Any], theme: str | None = None) -> str:
         .replace("{{TITLE}}", esc(doc_title))
         .replace("{{KICKER}}", esc(book["title"]))
         .replace("{{HEADING}}", f"{esc(label)}: {esc(book['chapter_title'])}")
+        .replace("{{INTRO}}", "\n".join(f"<p>{TYPES[kind].intro}</p>" for kind in count_types(ordered)))
+        .replace("{{FILTER}}", render_filter(count_types(ordered)))
         .replace("{{COUNT}}", str(len(ordered)))
         .replace("{{CARDS}}", "\n".join(render_card(n, len(ordered), e) for n, e in enumerate(ordered, start=1)))
     )
@@ -275,7 +331,7 @@ TEMPLATE = """<!DOCTYPE html>
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--stage);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;font-size:16px;line-height:1.5}
 body{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:24px 16px 90px}
-header,details,#cards{width:100%;max-width:880px}
+header,details,#filter,#cards{width:100%;max-width:880px}
 header{margin-bottom:16px}
 .kicker{margin:0;text-transform:uppercase;letter-spacing:.1em;font-size:16px;font-weight:700;color:var(--accent)}
 h1{font-family:Georgia,"Times New Roman",serif;font-size:28px;line-height:1.2;margin:4px 0 0;overflow-wrap:anywhere}
@@ -288,6 +344,11 @@ details p{margin:10px 0 0}
 .face{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:28px 34px}
 .face h2{font-family:Georgia,"Times New Roman",serif;font-size:44px;line-height:1.15;margin:0}
 .face h3{font-family:Georgia,"Times New Roman",serif;font-size:30px;line-height:1.2;margin:0 0 14px;color:var(--accent)}
+.face h2.long{font-size:30px;line-height:1.3}
+.face h3.long{font-size:22px;line-height:1.3}
+#filter{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+#filter button{font:inherit;font-size:16px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:6px 14px;cursor:pointer}
+#filter button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);font-weight:700}
 .type{margin:0 0 10px;font-size:16px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
 .meaning{font-size:21px;font-weight:600;margin:0 0 14px}
 .quote,.ex{font-size:18px;margin:0 0 12px}
@@ -309,12 +370,13 @@ html.js .card.by-click .face{transition-delay:.2s}
 #nav button:hover{background:var(--nav-hover)}
 #count{min-width:4.5em;text-align:center;color:var(--nav-ink);font-size:16px;font-variant-numeric:tabular-nums}
 button:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-html:not(.js) #nav{display:none}
+html:not(.js) #nav,html:not(.js) #filter{display:none}
 @media print{
   @page{margin:14mm}
   html,body{background:none;padding:0;min-height:0}
-  #nav{display:none}
+  #nav,#filter{display:none!important}
   .card{display:block!important;break-inside:avoid;page-break-inside:avoid;box-shadow:none;margin:0 0 8mm}
+  .card.off{display:none!important}
   html.js .card .face{transform:none!important;-webkit-backface-visibility:visible!important;backface-visibility:visible!important;transition:none!important}
   .face{break-inside:avoid;page-break-inside:avoid}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -328,10 +390,10 @@ html:not(.js) #nav{display:none}
 <p class="hint">Space or click turns the card · ← → move · Home and End go to the first and last card · <kbd>T</kbd> light / dark · <kbd>P</kbd> print</p>
 </header>
 <details>
-<summary>What are phrasal verbs and idioms?</summary>
-<p><b>Phrasal verb</b> = a verb + a small word (like <i>up</i>, <i>out</i>, <i>off</i>). Together they often mean something different from the verb alone. Example: <i>give up</i> means “stop trying”, not “give”.</p>
-<p><b>Idiom</b> = a group of words whose meaning you cannot guess from the single words. Example: <i>a piece of cake</i> means “very easy”, not food.</p>
+<summary>What is on these cards?</summary>
+{{INTRO}}
 </details>
+{{FILTER}}
 <main id="cards">
 {{CARDS}}
 </main>
@@ -340,7 +402,9 @@ html:not(.js) #nav{display:none}
 (function(){
   var root=document.documentElement;
   root.classList.add('js');
-  var cards=[].slice.call(document.querySelectorAll('.card'));
+  var all=[].slice.call(document.querySelectorAll('.card'));
+  var cards=all;  // the cards of the chosen type
+  var filters=[].slice.call(document.querySelectorAll('#filter button'));
   var count=document.getElementById('count');
   var i=0;
   function setSide(c,flipped){
@@ -351,13 +415,22 @@ html:not(.js) #nav{display:none}
   }
   function show(n){
     i=Math.max(0,Math.min(cards.length-1,n));
-    cards.forEach(function(c,m){c.classList.toggle('active',m===i);});
+    all.forEach(function(c){c.classList.toggle('active',c===cards[i]);});
     setSide(cards[i],false);
     count.textContent=(i+1)+' / '+cards.length;
-    if(location.hash!=='#'+(i+1))history.replaceState(null,'','#'+(i+1));
+    // The address keeps the card's number on the whole page, so a link still works after the filter changes.
+    var address='#'+(all.indexOf(cards[i])+1);
+    if(location.hash!==address)history.replaceState(null,'',address);
+  }
+  function choose(type){
+    var current=cards[i];
+    cards=type?all.filter(function(c){return c.dataset.type===type;}):all;
+    all.forEach(function(c){c.classList.toggle('off',cards.indexOf(c)<0);});
+    filters.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.type===type));});
+    show(cards.indexOf(current));  // stay on this card if it has the chosen type, or go to the first one
   }
   function turn(){var c=cards[i];c.classList.remove('by-click');setSide(c,!c.classList.contains('flipped'));}
-  cards.forEach(function(c){
+  all.forEach(function(c){
     setSide(c,false);
     c.addEventListener('click',function(){
       var s=getSelection();
@@ -388,8 +461,9 @@ html:not(.js) #nav{display:none}
   document.getElementById('prev').addEventListener('click',function(){show(i-1);});
   document.getElementById('next').addEventListener('click',function(){show(i+1);});
   document.getElementById('turn').addEventListener('click',turn);
+  filters.forEach(function(b){b.addEventListener('click',function(){choose(b.dataset.type);});});
   // A mouse click on a button should not move the focus to it, or Space would press the button again.
-  [].forEach.call(document.querySelectorAll('#nav button'),function(b){
+  [].forEach.call(document.querySelectorAll('#nav button,#filter button'),function(b){
     b.addEventListener('mousedown',function(e){e.preventDefault();});
   });
   show((parseInt(location.hash.slice(1),10)||1)-1);
@@ -443,9 +517,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: {e}", file=sys.stderr)
         return 1
     if args.check:
-        counts = {kind: sum(1 for c in spec["cards"] if c["type"] == kind) for kind in TYPES}
+        counts = ", ".join(f"{n} {TYPES[kind].plural if n > 1 else kind}" for kind, n in count_types(spec["cards"]).items())
         quotes = "quotes checked against the source" if source is not None else "quotes NOT checked (no --source)"
-        print(f"ok: {len(spec['cards'])} cards ({counts['phrasal verb']} phrasal verbs, {counts['idiom']} idioms); {quotes}")
+        print(f"ok: {len(spec['cards'])} cards ({counts}); {quotes}")
         return 0
 
     out = args.output or default_output(args.spec)
